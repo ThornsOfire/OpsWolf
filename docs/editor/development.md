@@ -53,13 +53,16 @@ These commands run from the repository root after UI dependencies are installed.
 | Oversized Changes-history JSONL frames, subsequent workspace reads, fragmented framing and terminal transport | `cargo test --offline --locked -p context-resolver --test oversized_history`; full `cargo test --offline --locked -p context-resolver`; native focused context/review tests when integrating |
 | First local chat workspace binding, bounded retry, stale route or save, and manual recovery | `node scripts/test-workspace-first-load.mjs` with the matching built explorer bundle |
 | Same-chat project/cwd moves, empty destination, deferred dirty drafts and stale metadata replies | `node scripts/test-root-revalidation.mjs`; `node scripts/test-workspace-root-host.mjs`; `cargo test -p context-resolver --locked --offline`; `cargo test -p code-codex --bin code-codex context_ --locked --offline -- --test-threads=1` |
-| Shared bubble hover/focus, dismissal, bounds, colors and editor/E lifecycle | `node scripts/test-tooltips.mjs`; `node scripts/test-editor-pane.mjs` |
-| E, pane geometry, fullscreen, compact headers, wrap, logical line gutter | `node scripts/test-editor-pane.mjs` |
+| Shared bubble hover/focus, dismissal, bounds, colors and retained editor Hide lifecycle | `node scripts/test-tooltips.mjs`; `node scripts/test-editor-pane.mjs` |
+| Retained pane Hide, geometry, fullscreen, compact headers, wrap, logical line gutter | `node scripts/test-editor-pane.mjs` |
 | Native browser/file boundaries, titlebar controls, tab switching, divider drags, embedded-surface position/size notifications and cleanup at zoom | `node scripts/test-native-pane-boundary.mjs` |
 | Single middle pages, pinned Chat, native handlers, overflow, local-file transfer lifecycle and context guards | `node scripts/test-native-middle-pages.mjs` |
-| Header action reservations with actual E/middle-page/pane controllers, native tab transitions, zoom, pointer hits and cleanup | `node scripts/test-header-action-layout.mjs` |
+| Header action reservations with compact-header/middle-page/pane controllers, native tab transitions, zoom, pointer hits and cleanup | `node scripts/test-header-action-layout.mjs` |
 | First chat selection, restored-chat startup, pointer/keyboard activation, delayed readiness and manual reopen | `node scripts/test-native-sidebar.mjs` |
-| Tab wheel/drag/dropdown/pins and close behavior | `node scripts/test-tab-navigation.mjs` |
+| Cold modern Home admission, attribute-only injector remount, Source mode and save dispatch, and file tools lifecycle | `node scripts/test-native-home-layout.mjs`; `node scripts/test-native-file-mode.mjs`; `node scripts/test-native-file-tools.mjs` |
+| Native mixed-tab scrolling, bookmark recovery and native-menu forwarding | `node scripts/test-native-tab-tools.mjs`; `node scripts/test-native-tab-actions.mjs` |
+| Native file Rain backing across modes and accessibility preferences | `node scripts/test-rain-native-file-surfaces.mjs` |
+| Retained legacy tab wheel/drag/dropdown/pins and close behavior | `node scripts/test-tab-navigation.mjs` |
 | Delayed own-save notifications, real external conflicts, retry baseline protection and stale verification | `node scripts/test-save-watch-reconciliation.mjs` |
 | Active-file Refresh, dirty Preview/Edit choices, failed/conflicting saves, stale pages/replies, retry and keyboard/narrow-toolbar behavior | `node scripts/test-editor-refresh.mjs`; also close-dialog and save-watch reconciliation |
 | Save/discard/cancel, failed/stale saves and switching | `node scripts/test-close-dialog.mjs` |
@@ -94,7 +97,7 @@ Browser checks launch their own headless Chrome with a temporary profile and loo
 
 `test-complete-text.mjs` optionally accepts `CODE_CODEX_COMPLETE_TEXT_FIXTURE` for a local document. Its normal fixture is synthetic; use that by default so the check is reproducible and doesn't depend on private files.
 
-The [custom editor workflow](https://github.com/ThornsOfire/OpsWolf/blob/feature/right-editor-pane/.github/workflows/editor-build.yml) defines the three native test packages and native reader/launcher build. Its configured branch/path filters determine when it runs; do not infer candidate-branch CI success from a historical workflow link. Its artifacts are temporary and aren't permanent fork releases. A documentation or UI-only push doesn't trigger that native rebuild under the current path filter.
+The [custom editor workflow](https://github.com/ThornsOfire/OpsWolf/blob/candidate/planned-development/.github/workflows/editor-build.yml) defines the three native test packages and native reader/launcher build. Its configured branch/path filters determine when it runs; do not infer candidate-branch CI success from a historical workflow link. Its artifacts are temporary and aren't permanent fork releases. Documentation-only changes do not trigger that build; UI changes under packages/explorer-ui do.
 
 ## Checking the real host
 
@@ -104,7 +107,7 @@ An isolated fixture verifies our contracts, not every future native markup chang
 
 1. Let other active tasks finish before restarting the desktop app.
 2. Open synthetic text and Markdown files through the custom explorer. Verify pane layout and normal editing/save behavior.
-3. Inspect a native comparison through its live bubble and hover-file list. Verify native selection, mode controls, tab switching, E, fullscreen, resizing and close.
+3. Inspect a native comparison through its live bubble and hover-file list. Verify original native selection, mode controls, tab switching, divider resizing and close. E remains absent; retained legacy Hide/fullscreen have separate isolated coverage.
 4. Check the chat composer and unsent text are still usable, then verify a cached/other chat doesn't inherit the wrong comparison.
 5. Test relevant display sizes/zoom. Restore temporary probes, style overrides and control sessions when finished.
 

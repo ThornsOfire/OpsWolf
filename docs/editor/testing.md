@@ -4,7 +4,7 @@ We need a quick way to catch mistakes, a proper check before publishing, and a d
 
 ## Latest local regression checkpoint
 
-On November 25, 2026, alpha.30's 73 deferred gates passed. Two unchanged UI/native build gates reused their matching earlier evidence: 75 passing dispositions, not 75 fresh executions. Native tests: 499 passed, zero failed, 24 inherited ignores. A synthetic Rain setup correction retained all assertions; product code was unchanged. These results do not replace hosted CI, clean-install qualification or unfinished live save/reopen acceptance. See [migration status](migration-status.md).
+On December 6, 2026, alpha.34 passed all 81 local qualification gates, with 51 fresh runs, 30 verified retained passes and no waivers. The native suite reported 501 passed, zero failed and 24 inherited ignores. The local qualification receipt is filed under `Reviews/2026-12-06-alpha34`. Hosted CI and the portable artifact are pending. The owner accepted the current local build for publication. Clean-install, first-recipient and detailed live checks including an alpha.34 save/reopen round trip remain separate. See [migration status](migration-status.md).
 
 Keep valid legacy and shared draft/save tests during the next cleanup. Review behavior and consumers before retiring them; test redesign follows the agreed workflow changes.
 
@@ -38,9 +38,11 @@ Existing [focused checks](development.md#choose-checks-for-what-changed), GitHub
 
 ## Native ownership migration checks
 
-For changes to native file routing, run `node scripts/test-native-file-tabs.mjs` and the affected owner/action/workspace helpers. `node scripts/test-native-preview-integration.mjs` exercises the registered explorer, authenticated request composition, automatic tools, saved-reader isolation, stale links and citation cancellation. `node scripts/test-native-file-tools.mjs` covers attachment, geometry and teardown. Native Changes uses `test-native-diff-modern.mjs` alongside the retained legacy diff checks.
+For changes to native file routing, run `node scripts/test-native-file-tabs.mjs` and the affected owner/action/workspace helpers. Archive-discovery changes also need the launcher bootstrap tests for split `webview.asar` installs and legacy `app.asar` installs. `node scripts/test-native-preview-integration.mjs` exercises the registered explorer, authenticated request composition, automatic tools, saved-reader isolation, stale links and citation cancellation. `node scripts/test-native-file-tools.mjs` covers Source toolbar visibility, qualified mode forwarding, auxiliary/Rain lifetime and teardown. `node scripts/test-native-file-mode.mjs` checks mode evidence, linked popup ownership and consumed save-key dispatch. `node scripts/test-native-home-layout.mjs` covers cold Home qualification and attribute-only remount through the production injector. Native Changes uses `test-native-diff-modern.mjs` alongside the retained legacy diff checks.
 
-Keep existing draft/save, session retention and geometry fixtures when their shared interfaces change. These synthetic checks use installed dependencies and do not establish actual-host save behavior, installed previewer coverage or activation acceptance. A new deployment must include the relevant new checks in its reviewed qualification configuration.
+`node scripts/test-native-tab-tools.mjs` covers wrapped native mixed tabs, scrolling, original hit targets and bookmarks/commands. `node scripts/test-native-tab-actions.mjs` checks forwarding the original Close all action and rejecting ambiguous or stale menus. `node scripts/test-rain-native-file-surfaces.mjs` checks qualified file paint and accessibility restores. Verify native disk persistence/reopen, close confirmation and pin/save behavior separately after activation.
+
+Keep existing draft/save, session retention and geometry fixtures when their shared interfaces change. Retained legacy component suites explicitly inject a test-only owner through `scripts/legacy-layout-fixture.mjs`; their results cover those transactions and controls, not host qualification. Default production owner and registered-explorer integration suites run without that admission, including markerless startup, drawer placement, marker loss and retained-state reveal attempts. These synthetic checks use installed dependencies and do not establish actual-host save behavior, installed previewer coverage or activation acceptance. A new deployment must include the relevant new checks in its reviewed qualification configuration.
 
 ## Foundation now
 

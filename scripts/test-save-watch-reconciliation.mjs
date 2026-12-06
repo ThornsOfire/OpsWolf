@@ -5,6 +5,7 @@ import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {build,stop} from '../packages/explorer-ui/node_modules/esbuild/lib/main.js';
 import {launchFixture,delay} from './browser-fixture.mjs';
+import {legacyLayoutFixturePlugin} from './legacy-layout-fixture.mjs';
 
 const root=resolve(import.meta.dirname,'..'),src=resolve(root,'packages/explorer-ui/src');
 const out=resolve(root,'artifacts/save-watch-reconciliation');mkdirSync(out,{recursive:true});
@@ -15,7 +16,8 @@ for(const p of ['app/main-preview-element.ts','features/preview/editor-visibilit
 // plugin installation, user profile or deployed assets are changed.
 const options={bundle:true,write:false,format:'iife',target:'chrome120',define:{__CODE_CODEX_VERSION__:JSON.stringify(version),__CODE_CODEX_PLUGIN_CATALOG__:'[]',__CODE_CODEX_STARTUP_EXAMPLES__:'[]',__CODE_CODEX_PIXEL_SCULPT_IMAGE__:'""',__CODE_CODEX_STARTUP_TRANSITION_CSS__:'""',__CODE_CODEX_PPT_WORKER_SOURCE__:'""',__CODE_CODEX_PPT_WASM_BASE64__:'""',__CODE_CODEX_PPT_VIEWER_STYLES__:'""'},loader:{'.png':'dataurl','.webp':'dataurl'}};
 const controllers=await build({...options,stdin:{contents:`import {PreviewEditingController} from './features/workspace/preview-editing';import {PreviewWorkspaceController} from './features/workspace/preview-workspace';import {WorkspaceSession} from './core/session/workspace-session';import {ExplorerBridgeError} from './bridge';Object.assign(window,{PreviewEditingController,PreviewWorkspaceController,WorkspaceSession,ExplorerBridgeError});`,resolveDir:src,loader:'ts'}});
-const application=await build({...options,entryPoints:[resolve(src,'index.ts')]});
+const application=await build({...options,entryPoints:[resolve(src,'index.ts')],
+ plugins:[legacyLayoutFixturePlugin(root,[{rootPath:'C:/Synthetic',threadId:'thread_fixture_001'}])]});
 const unitHtml=`<!doctype html><meta charset="utf-8"><body><script>window.errors=[];addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));</script><script src="/controllers.js"></script><script>
 window.newFixture=()=>{
  if(window.f){window.f.main.remove();window.f.element.remove();}
@@ -45,7 +47,7 @@ window.newFixture=()=>{
  f.notify=()=>f.workspace.markPreviewModified(f.tab.path);f.settle=async()=>{const tasks=f.pending.splice(0);await Promise.all(tasks);};
  return window.f=f;
 };window.ready=true;</script>`;
-const hostHtml=`<!doctype html><html data-theme="dark"><meta charset="utf-8"><link rel="modulepreload" href="/app-initial-fixture.js"><style>
+const hostHtml=`<!doctype html><html data-theme="dark" data-opswolf-test-legacy-layout><meta charset="utf-8"><link rel="modulepreload" href="/app-initial-fixture.js"><style>
 *{box-sizing:border-box}body{margin:0;display:flex;height:100vh;font:13px system-ui}nav{width:50px}aside{width:200px}[data-app-shell-workspace-row]{display:flex;flex:1;min-width:0}._Workspace_new{display:contents}._MainContentClip_new{display:flex;flex:1;min-width:0}main{position:relative;flex:1;display:flex;flex-direction:column}header{height:52px}._WorkspaceContent_new{flex:1;display:flex;min-height:0}[data-app-shell-workspace-layout]{flex:1;display:flex;flex-direction:column}article{flex:1}[data-thread-scroll-footer]{padding:16px}textarea{width:90%;height:80px}
 </style><body><nav data-app-navigation-rail="true"><button data-sidebar-destination="builtin:home" aria-current="page">Home</button></nav><button hidden data-app-shell-sidebar-trigger></button><div data-app-shell-workspace-row="true"><aside class="app-shell-left-panel"><button data-app-action-sidebar-thread-active="true" data-app-action-sidebar-thread-host-id="local" data-app-action-sidebar-thread-kind="local" data-app-action-sidebar-thread-id="local:thread_fixture_001">Fixture</button></aside><div data-app-shell-active-page="true" class="contents"><div class="_Workspace_new" data-app-shell-page-surface="true"><header data-app-shell-titlebar="true"><span data-app-shell-titlebar-content>Save watcher fixture</span></header><div class="_MainContentClip_new"><main data-app-shell-main-surface="default"><div class="_WorkspaceContent_new"><div data-app-shell-workspace-layout="split"><article data-response-annotation-conversation="thread_fixture_001"></article><div data-thread-scroll-footer data-codex-composer-root><div data-above-composer-conversation-id="thread_fixture_001"><textarea id="composer">Unsent fixture chat</textarea></div></div></div></div></main></div></div></div></div><script>
 window.errors=[];addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));window.calls=[];window.saved=[];window.listeners=[];window.disk='host original\\n';window.versionCounter=1;window.diskVersion='1'.padStart(64,'0');window.holdPreview=false;window.previewReads=[];
@@ -72,7 +74,7 @@ window.openSource=()=>{const a=document.createElement('a');a.href='codex://code-
 </script><script src="/application.js"></script></body></html>`;
 const server=createServer((req,res)=>{res.setHeader('Content-Type',req.url.endsWith('.js')?'text/javascript':'text/html');res.end(req.url==='/controllers.js'?controllers.outputFiles[0].text:req.url==='/application.js'?application.outputFiles[0].text:req.url==='/app-initial-fixture.js'?`export const adapter={appActions:{runInPrimaryWindow:async()=>({mode:'dark'})},clientCoordination:{invalidateQueryCache:async()=>({})}};`:req.url==='/host'||req.url.startsWith('/host?')?hostHtml:unitHtml);});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;const checks=[];
-const report={classification:'Actual production editing/workspace controllers plus isolated production application composition/notification and Save/Ctrl+S routes. Synthetic disk/bridge; not native filesystem or live-app acceptance.',sources,checks};
+const report={classification:'Actual production editing/workspace controllers plus isolated production application composition/notification and Save/Ctrl+S routes. Exact synthetic workspace explicitly admitted by the test-only legacy owner. Synthetic disk/bridge; not native filesystem or live-app acceptance.',sources,checks};
 report.rootGates={cases:[],confirmationInput:'Fixture window.confirm response substitution; actual production reconnect gate unchanged. Existing browser-fixture has no CDP event subscription.',intentObservation:'Fresh detached actual registered preview; captured public state and passive setState/DOM only. No registry/private fields or second-bundle memory.',limits:'Same-document synthetic bootstrap-marker boundary, disk and bridge only; no physical native account, filesystem durability, cross-document persistence or live acceptance.'};
 async function check(name,code){assert.equal(await browser.evaluate(`Boolean(${code})`),true,name);checks.push(name);console.log('PASS '+name);}
 async function ev(code){return browser.evaluate(`(async()=>{${code}})()`);}

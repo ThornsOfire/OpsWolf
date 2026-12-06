@@ -40,7 +40,7 @@ try {
  await check('Existing file uses its original tab action without rediscovery',`await owner.openFile(context,'first.txt',()=>current)&&dispatches.length===1&&discoveries===1`);
  await check('Opening another file leaves both original native tabs available',`await owner.openFile(context,'second.txt',()=>current)&&tabs.children.length===2&&dispatches.length===2`);
  await check('Line navigation reaches the native action even for an existing file',`await owner.openFile(context,'second.txt',()=>current,23)&&dispatches.at(-1).line===23`);
- await check('A modern shell with a mismatched identity cannot be treated as a legacy fallback',`owner.usesNativeLayout()&&!owner.owns({...context,threadId:'other_thread_002'})`);
+ await check('A modern shell with a mismatched identity cannot be treated as a legacy fallback',`(()=>{const wrong={...context,threadId:'other_thread_002'};return owner.layout(wrong)==='native-unavailable'&&owner.blocksLegacyLayout(wrong)&&!owner.owns(wrong);})()`);
  await check('Stale caller does not dispatch or select',`!(await owner.openFile(context,'third.txt',()=>false))&&dispatches.length===3&&tabs.children.length===2`);
  await ev(`window.stale=new NativePanelOwner(host,async()=>{current=false;return {openFile:async()=>{throw Error('Must not dispatch after workspace change');}}});`);
  await check('Workspace change during discovery prevents dispatch',`!(await stale.openFile(context,'third.txt',()=>current))&&tabs.children.length===2`);
@@ -55,8 +55,14 @@ try {
  await check('Non-settling native action times out while retaining native buffers and chat',`!(await waiting)&&performance.now()-started>=4900&&performance.now()-started<6500&&composer.value==='Unsent chat'&&nativeField.value==='Keep my native edit'`);
  await ev(`resolveAction({status:'opened'});`);
  await check('A new request works after the expired transaction',`await owner.openFile(context,'first.txt',()=>true)&&tabs.children.length===2`);
+ await ev(`window.marked=new NativePanelOwner(host,()=>new Promise(resolve=>window.finishMarked=resolve));window.markedDispatches=0;window.waiting=marked.openFile(context,'third.txt',()=>true);`);
+ await ev(`document.body.removeAttribute('data-app-shell-shared-local-frame');document.body.setAttribute('data-app-shell-shared-local-frame','');finishMarked({openFile:async()=>{markedDispatches++}});`);
+ await check('Marker removal and restoration between polls invalidates stale discovery',`!(await waiting)&&markedDispatches===0&&marked.owns(context)`);
+ await ev(`window.ackOwner=new NativePanelOwner(host,async()=>({openFile:()=>new Promise(resolve=>window.ack=resolve)}));window.waiting=ackOwner.openFile(context,'third.txt',()=>true);`);
+ await ev(`(async()=>{for(let i=0;i<20&&!window.ack;i++)await new Promise(resolve=>setTimeout(resolve,10));if(!window.ack)throw Error('Expected dispatched action');document.body.removeAttribute('data-app-shell-shared-local-frame');mount('third.txt');document.body.setAttribute('data-app-shell-shared-local-frame','');ack({status:'opened'});})()`);
+ await check('Late acknowledgement cannot accept a matching panel after ownership changed',`!(await waiting)&&ackOwner.selectedFile(context,'third.txt')?.panel===panels.firstChild`);
  await ev(`document.body.removeAttribute('data-app-shell-shared-local-frame');`);
- await check('Unknown host has no native ownership or dispatched action',`!owner.usesNativeLayout()&&!owner.owns(context)&&!(await owner.openFile(context,'third.txt',()=>true))&&dispatches.length===3`);
+ await check('Unavailable host retains modern evidence and blocks legacy layout',`!document.body.hasAttribute('data-app-shell-shared-local-frame')&&owner.layout(context)==='native-unavailable'&&owner.blocksLegacyLayout(context)&&!owner.owns(context)&&!(await owner.openFile(context,'third.txt',()=>true))&&dispatches.length===3`);
  await check('Controller never writes the chat draft or a native buffer',`composer.value==='Unsent chat'&&nativeField.value==='Keep my native edit'`);
  console.log('Native panel owner: '+count+' checks passed');
 } finally {await browser?.close();await new Promise(resolve=>server.close(resolve));stop();}

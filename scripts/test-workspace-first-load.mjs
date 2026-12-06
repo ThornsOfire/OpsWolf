@@ -1,4 +1,6 @@
 import {expectedBundleTag,registeredExplorerIdentity} from './ui-build-identity.mjs';
+import {build,stop} from '../packages/explorer-ui/node_modules/esbuild/lib/main.js';
+import {legacyLayoutFixturePlugin} from './legacy-layout-fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -8,11 +10,27 @@ import {launchFixture, delay} from './browser-fixture.mjs';
 // Full explorer composition with a synthetic public host and authenticated bridge responses.
 // A canonical thread can appear before the native workspace metadata becomes available.
 const repo = resolve(import.meta.dirname, '..');
-const bundlePath = resolve(process.argv[2] ?? resolve(repo, 'packages/explorer-ui/dist/explorer.js'));
+const ui = resolve(repo, 'packages/explorer-ui');
+const builtPath = resolve(ui, 'dist/explorer.js');
+const bundlePath = resolve(process.argv[2] ?? builtPath);
 const expectedTag = expectedBundleTag(repo, bundlePath);
 const application = readFileSync(bundlePath, 'utf8');
+// Keep explicit external baselines tied to their supplied renderer. The default
+// startup uses exact built bytes, while dirty-draft coverage needs legacy setup.
+const useLegacyFixture = bundlePath === builtPath;
+const {version:fixtureVersion} = JSON.parse(readFileSync(resolve(ui,'package.json'),'utf8'));
+const fixtureTag = 'code-codex-v' + fixtureVersion.replaceAll('.', '-');
+const legacyApplication = useLegacyFixture ? (await build({
+  entryPoints:[resolve(ui,'src/index.ts')],bundle:true,write:false,format:'iife',target:'chrome120',
+  plugins:[legacyLayoutFixturePlugin(repo,[{rootPath:'C:/Fixture/project-a',threadId:'new_fixture_a'},{rootPath:'C:/Fixture/project-b',threadId:'new_fixture_b'}])],
+  loader:{'.png':'dataurl','.webp':'dataurl'},
+  define:{__CODE_CODEX_VERSION__:JSON.stringify(fixtureVersion),__CODE_CODEX_PLUGIN_CATALOG__:'[]',__CODE_CODEX_STARTUP_EXAMPLES__:'[]',
+    __CODE_CODEX_PIXEL_SCULPT_IMAGE__:'""',__CODE_CODEX_STARTUP_TRANSITION_CSS__:'""',__CODE_CODEX_PPT_WORKER_SOURCE__:'""',
+    __CODE_CODEX_PPT_WASM_BASE64__:'""',__CODE_CODEX_PPT_VIEWER_STYLES__:'""'},
+})).outputFiles[0].contents : undefined;
+if (useLegacyFixture) stop();
 
-const html = `<!doctype html><meta charset="utf-8">
+const html = legacy => `<!doctype html><html${legacy?' data-opswolf-test-legacy-layout':''}><meta charset="utf-8">
 <nav data-app-navigation-rail><button id="home" data-sidebar-destination="builtin:home" aria-current="page">Home</button></nav>
 <button hidden data-app-shell-sidebar-trigger></button>
 <div data-app-shell-workspace-row="true">
@@ -49,6 +67,7 @@ const html = `<!doctype html><meta charset="utf-8">
   let releaseList = null;
   let releaseSave = null;
   let saveRequest = null;
+  let previewReads = 0;
   window.confirm = message => { confirmed.push(message); return false; };
   let bound = null;
   let selection = 0;
@@ -108,10 +127,11 @@ const html = `<!doctype html><meta charset="utf-8">
       }
       return {entries};
     }
-    if (method === 'explorer.preview') return {
-      kind:'text', text:'Synthetic file', sizeBytes:14, truncated:false, editable:true,
-      version:'a'.repeat(64), lineEnding:'lf',
-    };
+    if (method === 'explorer.preview') {
+      previewReads++;
+      return {kind:'text', text:'Synthetic file', sizeBytes:14, truncated:false, editable:true,
+        version:'a'.repeat(64), lineEnding:'lf'};
+    }
     if (method === 'explorer.preview.save') {
       saveRequest = {...params, threadId:bound?.threadId};
       await new Promise(resolve => {releaseSave = resolve;});
@@ -133,12 +153,12 @@ const html = `<!doctype html><meta charset="utf-8">
     .find(button => button.textContent === text);
   const editor = () => viewer()?.shadowRoot.querySelector('.code-editor');
 </script>
-<script src="/explorer.js"></script>`;
+<script src="/${legacy?'legacy-explorer.js':'explorer.js'}"></script>`;
 
 const server = createServer((request, response) => {
-  const script = request.url === '/explorer.js';
+  const script = request.url === '/explorer.js' ? application : request.url === '/legacy-explorer.js' ? legacyApplication : undefined;
   response.setHeader('Content-Type', script ? 'text/javascript' : 'text/html; charset=utf-8');
-  response.end(script ? application : html);
+  response.end(script ?? html(useLegacyFixture && request.url === '/legacy'));
 });
 await new Promise((resolve, reject) => {
   server.once('error', reject);
@@ -147,9 +167,11 @@ await new Promise((resolve, reject) => {
 let browser;
 const checks = [];
 try {
-  browser = await launchFixture(`http://127.0.0.1:${server.address().port}/`);
+  const url = `http://127.0.0.1:${server.address().port}`;
+  browser = await launchFixture(url + '/');
   const evaluate = expression => browser.evaluate(expression);
-  const {version, tag} = await registeredExplorerIdentity(browser, {tag: expectedTag});
+  const production = await registeredExplorerIdentity(browser, {tag: expectedTag});
+  const {version, tag} = production;
   const previewTag = 'code-codex-main-preview-v' + version.replaceAll('.', '-');
   await evaluate(`window.fixtureExplorer = Object.freeze(${JSON.stringify({tag, previewTag})});`);
   const waitFor = async (condition, budget = 4000) => {
@@ -188,6 +210,12 @@ try {
 
   await evaluate("select('new_fixture_a')");
   assert.ok(await waitFor("loaded('project-a')"), 'existing root binds immediately');
+  if (useLegacyFixture) {
+    await evaluate(`explorer().shadowRoot.querySelector('[data-path="project-a.md"]').click()`);
+    await delay(180);
+    assert.equal(await evaluate("previewReads === 0 && !viewer()?.hasAttribute('data-editor-visible') && !viewer()?.state.tabs.length"), true);
+    checks.push('Built markerless workspace preserves native ownership after a file click');
+  }
 
   // A failed first lookup may be waiting to retry when the selection changes.
   await evaluate("select('stale_fixture_a')");
@@ -243,6 +271,26 @@ try {
   assert.ok(await waitFor("state() === 'empty' && root() === 'empty-root'"));
   checks.push('Retry budget ends and manual refresh can bind an empty workspace');
 
+  await evaluate("select('dismiss_fixture')");
+  assert.ok(await waitFor("attempts('dismiss_fixture') === 1"));
+  await evaluate("roots.dismiss_fixture = 'dismissed-root'; explorer().disable()");
+  const afterDismiss = await evaluate('clears');
+  await delay(650);
+  assert.equal(await evaluate("attempts('dismiss_fixture') === 1 && !explorer() && clears === " + afterDismiss), true);
+  checks.push('Dismissing the explorer stops a pending lookup retry');
+  assert.deepEqual(await evaluate('errors'), []);
+
+  const draftPath = useLegacyFixture ? '/legacy' : '/';
+  const draftTag = useLegacyFixture ? fixtureTag : tag;
+  const draftVersion = useLegacyFixture ? fixtureVersion : version;
+  // Dismissal survives same-tab navigation. Use a fresh isolated fixture session.
+  await browser.close();
+  browser = undefined;
+  browser = await launchFixture(url + draftPath);
+  const draftRenderer = await registeredExplorerIdentity(browser, {tag:draftTag, version:draftVersion});
+  await evaluate(`window.fixtureExplorer = Object.freeze(${JSON.stringify({tag:draftTag,previewTag:'code-codex-main-preview-v' + draftVersion.replaceAll('.', '-')})});
+    roots.new_fixture_a = 'project-a'; roots.new_fixture_b = 'project-b';`);
+
   await evaluate("select('new_fixture_a')");
   assert.ok(await waitFor("loaded('project-a')"));
   await evaluate(`explorer().shadowRoot.querySelector('[data-path="project-a.md"]').click()`);
@@ -291,16 +339,8 @@ try {
   assert.ok(await waitFor("loaded('project-a')"));
   checks.push('A queued switch that becomes stale during a save leaves the prior workspace intact');
 
-  await evaluate("select('dismiss_fixture')");
-  assert.ok(await waitFor("attempts('dismiss_fixture') === 1"));
-  await evaluate("roots.dismiss_fixture = 'dismissed-root'; explorer().disable()");
-  const afterDismiss = await evaluate('clears');
-  await delay(650);
-  assert.equal(await evaluate("attempts('dismiss_fixture') === 1 && !explorer() && clears === " + afterDismiss), true);
-  checks.push('Dismissing the explorer stops a pending lookup retry');
-
   assert.deepEqual(await evaluate('errors'), []);
-  console.log(JSON.stringify({checks}, null, 2));
+  console.log(JSON.stringify({checks,production,draftRenderer}, null, 2));
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

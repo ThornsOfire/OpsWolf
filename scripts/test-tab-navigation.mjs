@@ -3,14 +3,16 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { build, stop } from '../packages/explorer-ui/node_modules/esbuild/lib/main.js';
 import { launchFixture, delay } from './browser-fixture.mjs';
+import {fixtureLegacyLayoutSource} from './legacy-layout-fixture.mjs';
 const root = resolve(import.meta.dirname, '..'), ui = resolve(root, 'packages/explorer-ui');
 const bundle = await build({ bundle:true, write:false,format:'iife',target:['chrome120'],
   define:{__CODE_CODEX_VERSION__:'"0.5.40"',__CODE_CODEX_PLUGIN_CATALOG__:'[]'},
-  stdin:{contents:`import {registerMainPreviewElement,MAIN_PREVIEW_TAG} from './main-preview';import {PreviewWorkspaceController} from './features/workspace/preview-workspace';import {PinnedFiles} from './features/preview/pinned-files';registerMainPreviewElement();Object.assign(window,{fixtureTag:MAIN_PREVIEW_TAG,PreviewWorkspaceController,PinnedFiles});`,resolveDir:resolve(ui,'src'),loader:'ts'} });
+  stdin:{contents:`${fixtureLegacyLayoutSource}
+import {registerMainPreviewElement,MAIN_PREVIEW_TAG} from './main-preview';import {PreviewWorkspaceController} from './features/workspace/preview-workspace';import {PinnedFiles} from './features/preview/pinned-files';registerMainPreviewElement();Object.assign(window,{fixtureTag:MAIN_PREVIEW_TAG,PreviewWorkspaceController,PinnedFiles});`,resolveDir:resolve(ui,'src'),loader:'ts'} });
 const setup = `
 window.errors=[];addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
 localStorage.setItem('code-codex:word-wrap:v1','true');
-window.viewer=document.createElement(fixtureTag);document.querySelector('main').append(viewer);window.q=s=>viewer.shadowRoot.querySelector(s);
+window.viewer=document.createElement(fixtureTag);viewer.setLayoutOwner(new FixtureLegacyLayoutOwner(viewer));document.querySelector('main').append(viewer);window.q=s=>viewer.shadowRoot.querySelector(s);
 window.makeView=path=>({kind:'text',path,name:path.split('/').at(-1),text:'const value = 1;',sizeBytes:16,truncated:false,editable:true,version:'a'.repeat(64),lineEnding:'lf'});
 window.makeController=root=>{
  let controller;
@@ -98,7 +100,12 @@ try{
  await ev(`if(!controller.previewTabs.some(t=>t.path==='other.txt'))controller.tabStore.append({path:'other.txt',name:'other.txt',view:makeView('other.txt'),instanceId:999,revision:1,dirty:false,modifiedDuringSave:false});controller.closeAllPreviewTabs()`);
  await check('Close-all keeps pinned draft and does not prompt to discard it', `controller.previewTabs.length===1&&host.editDraft==='PINNED_UNSAVED'&&host.editingPath==='src/file-11.ts'`);
  await ev(`host.editingPath=null;host.editDraft='';host.leaveEditing=()=>true;controller.togglePin('src/file-11.ts');controller.closeAllPreviewTabs()`);
- await check('Without pinned tabs close-all still leaves empty editor open', `controller.previewTabs.length===0&&!!q('.editor-empty')&&viewer.hasAttribute('data-editor-visible')`);
+ await check('Closing all unpinned tabs leaves the empty editor closed', `controller.previewTabs.length===0&&!viewer.hasAttribute('data-editor-visible')&&!viewer.hasAttribute('data-editor-pane-open')`);
+ await ev(`controller.openPreviewPath('last.txt','last.txt')`);await delay(100);
+ await click('button[data-close-path="last.txt"]');
+ await check('Closing the last visible file releases the pane', `controller.previewTabs.length===0&&!viewer.hasAttribute('data-editor-visible')&&!viewer.hasAttribute('data-editor-pane-open')`);
+ await ev(`controller.openPreviewPath('hidden-pin.txt','hidden-pin.txt');controller.togglePin('hidden-pin.txt');controller.openPreviewPath('hidden-unpinned.txt','hidden-unpinned.txt');viewer.hideEditor();controller.closeAllPreviewTabs()`);
+ await check('Close all while hidden retains the pin without reopening the pane', `controller.previewTabs.length===1&&controller.previewTabs[0].path==='hidden-pin.txt'&&controller.pinnedPaths.includes('hidden-pin.txt')&&!viewer.hasAttribute('data-editor-visible')`);
  await check('No unhandled browser errors',`errors.length===0`);
  console.log(JSON.stringify({passed:true,checks},null,2));
 }finally{await browser.close();await new Promise(r=>server.close(r));await stop();}

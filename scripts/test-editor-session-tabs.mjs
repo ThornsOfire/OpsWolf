@@ -1,3 +1,4 @@
+import {legacyLayoutFixturePlugin} from './legacy-layout-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
@@ -30,7 +31,7 @@ const sources = Object.fromEntries([
 ].map(path => [path, sha(readFileSync(resolve(src, path)))]));
 const version = JSON.parse(readFileSync(resolve(root, 'packages/explorer-ui/package.json'), 'utf8')).version;
 const application = bundlePath ? readFileSync(bundlePath) : (await build({
-  entryPoints: [resolve(src, 'index.ts')], bundle: true, write: false,
+  plugins:[legacyLayoutFixturePlugin(root,[{rootPath:'C:/Synthetic/Alpha',threadId:'thread_fixture_001'},{rootPath:'c:/synthetic/alpha/',threadId:'thread_fixture_002'},{rootPath:'C:/Synthetic/Beta',threadId:'thread_fixture_003'},{rootPath:'',threadId:'thread_fixture_004'}])], entryPoints: [resolve(src, 'index.ts')], bundle: true, write: false,
   format: 'iife', target: 'chrome120', loader: {'.png': 'dataurl', '.webp': 'dataurl'},
   define: {__CODE_CODEX_VERSION__: JSON.stringify(version), __CODE_CODEX_PLUGIN_CATALOG__: '[]',
     __CODE_CODEX_STARTUP_EXAMPLES__: '[]', __CODE_CODEX_PIXEL_SCULPT_IMAGE__: '""',
@@ -38,7 +39,7 @@ const application = bundlePath ? readFileSync(bundlePath) : (await build({
     __CODE_CODEX_PPT_WASM_BASE64__: '""', __CODE_CODEX_PPT_VIEWER_STYLES__: '""'},
 })).outputFiles[0].contents;
 const report = {
-  classification: 'Actual production explorer/editor and native-marker tracker in isolated Chrome; synthetic disk/authenticated bridge, not installed-app acceptance.',
+  classification: 'Retained legacy component suite with explicit test-only ownership admission; production explorer/editor and native-marker tracker in isolated Chrome; synthetic disk/authenticated bridge, not installed-app acceptance.',
   bundle: {path: bundlePath ?? null, sha256: sha(application), sourceHashes: bundlePath ? undefined : sources},
   fixtureSha256: sha(readFileSync(import.meta.filename)), checks: [], passed: false,
 };
@@ -46,7 +47,7 @@ if (!bundlePath) {
   writeFileSync(resolve(out, 'application.js'), application);
   report.bundle.snapshot = resolve(out, 'application.js');
 }
-const html = `<!doctype html><html data-theme="dark"><meta charset="utf-8"><link rel="modulepreload" href="/app-initial-fixture.js"><style>
+const html = `<!doctype html><html data-theme="dark" data-opswolf-test-legacy-layout><meta charset="utf-8"><link rel="modulepreload" href="/app-initial-fixture.js"><style>
 *{box-sizing:border-box}body{margin:0;display:flex;height:100vh;font:13px system-ui}nav{width:50px}aside{width:200px}[data-app-shell-workspace-row]{display:flex;flex:1;min-width:0}._Workspace_new{display:contents}._MainContentClip_new{display:flex;flex:1;min-width:0}main{position:relative;flex:1;display:flex;flex-direction:column}header{height:52px}._WorkspaceContent_new{flex:1;display:flex;min-height:0}[data-app-shell-workspace-layout]{flex:1;display:flex;flex-direction:column}article{flex:1}[data-thread-scroll-footer]{padding:16px}textarea{width:90%;height:80px}
 </style><body><nav data-app-navigation-rail="true"><button data-sidebar-destination="builtin:home" aria-current="page">Home</button></nav><button hidden data-app-shell-sidebar-trigger></button><div data-app-shell-workspace-row="true"><aside class="app-shell-left-panel"><button id="thread-marker" data-app-action-sidebar-thread-active="true" data-app-action-sidebar-thread-host-id="local" data-app-action-sidebar-thread-kind="local" data-app-action-sidebar-thread-id="local:thread_fixture_001">Fixture</button></aside><div data-app-shell-active-page="true" class="contents"><div class="_Workspace_new" data-app-shell-page-surface="true"><header data-app-shell-titlebar="true"><span data-app-shell-titlebar-content>Editor session tabs fixture</span></header><div class="_MainContentClip_new"><main data-app-shell-main-surface="default"><div class="_WorkspaceContent_new"><div data-app-shell-workspace-layout="split"><article data-response-annotation-conversation="thread_fixture_001"></article><div data-thread-scroll-footer data-codex-composer-root><div data-above-composer-conversation-id="thread_fixture_001"><textarea id="composer">Unsent fixture chat</textarea></div></div></div></div></main></div></div></div></div><script>
 window.errors=[];addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));

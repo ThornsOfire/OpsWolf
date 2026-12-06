@@ -12,6 +12,9 @@ const cssSource=resolve(root,option('css-source')??'packages/explorer-ui/src/cod
 const out=resolve(root,option('out')??'artifacts/f58-rain-native-files/current');
 assert(cssSource.startsWith(root+sep)&&relative(root,out).startsWith('artifacts'+sep));mkdirSync(out,{recursive:true});
 const hash=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
+const inputPaths=[cssSource,import.meta.filename,resolve(root,'packages/explorer-ui/src/features/preview/native-file-tools.ts'),resolve(root,'packages/explorer-ui/src/host/native-file-mode.ts')];
+const inputs=()=>inputPaths.map(path=>({path:relative(root,path),sha256:hash(path)}));
+const inputsBefore=inputs();
 const bundle=await build({bundle:true,write:false,format:'iife',stdin:{loader:'ts',resolveDir:resolve(root,'packages/explorer-ui/src'),contents:`import * as css from ${JSON.stringify(cssSource)};import {NativeFileTools} from './features/preview/native-file-tools';Object.assign(window,{rainCss:css.CODE_RAIN_NATIVE_SURFACE_CSS,shadowCss:css['CODE_RAIN_NATIVE_FILE_SHADOW_CSS']??'',NativeFileTools});`}});
 // Synthetic reproduction of observed backing markers, column ownership and
 // computed native shadow paint. No native source, text or private state copied.
@@ -20,9 +23,9 @@ const html=`<!doctype html><style>
 </style><body>
 <div data-code-codex-particle-layer="v1" data-code-codex-rain-layer="fixture" id="rain-layer"><canvas width="1100" height="650"></canvas></div>
 <div id="frame" data-app-shell-shared-local-frame><div id="chat" data-app-shell-active-page="true"><main data-app-shell-main-surface="default"><article data-response-annotation-conversation="thread_rain_fixture"></article><div data-above-composer-conversation-id="thread_rain_fixture"><textarea id="composer">Unsent synthetic composer</textarea></div><section id="host"></section></main></div>
-<aside data-app-shell-focus-area="right-panel" id="file-page" data-app-shell-active-page="true"><header data-app-shell-titlebar><div id="tab" data-app-shell-tab-controller="right" data-tab-id="text-editor:local:C:/Fixture/sample.ts"><button aria-selected="true">sample.ts</button></div></header><div id="backing" class="relative flex min-h-0 min-w-0 flex-1 bg-[var(--app-shell-panel-background,var(--color-surface))]"><div id="panel" role="tabpanel" data-app-shell-tab-panel-controller="right" data-tab-id="text-editor:local:C:/Fixture/sample.ts"><div class="flex h-full min-h-0 flex-col"><div id="column" class="flex h-full min-h-0 min-w-0 flex-col"><div id="native-header" class="relative shrink-0 flex"><button id="save">Native Save</button></div><div id="native-body" class="relative min-h-0 min-w-0 flex-1"><div id="native-viewer" class="absolute inset-y-0"><diffs-container id="source"></diffs-container></div></div></div></div></div></div></aside></div>
-<div id="browser" class="negative" data-app-shell-shared-local-frame><div data-app-shell-active-page="true"><div role="tabpanel" data-app-shell-tab-panel-controller="right" data-tab-id="browser-1"><div data-code-codex-owned="native-file-tools"></div><diffs-container></diffs-container></div></div></div>
-<div id="unknown" class="negative"><div role="tabpanel" data-app-shell-tab-panel-controller="right" data-tab-id="text-editor:local:C:/Fixture/unknown.ts"><div data-code-codex-owned="native-file-tools"></div><diffs-container></diffs-container></div></div>
+<aside data-app-shell-focus-area="right-panel" id="file-page" data-app-shell-active-page="true"><header data-app-shell-titlebar><div id="tab" data-app-shell-tab-controller="right" data-tab-id="text-editor:local:C:/Fixture/sample.ts"><button aria-selected="true">sample.ts</button></div></header><div id="backing" class="relative flex min-h-0 min-w-0 flex-1 bg-[var(--app-shell-panel-background,var(--color-surface))]"><div id="panel" role="tabpanel" data-app-shell-tab-panel-controller="right" data-tab-id="text-editor:local:C:/Fixture/sample.ts"><div class="flex h-full min-h-0 flex-col"><div id="column" class="flex h-full min-h-0 min-w-0 flex-col"><div id="native-header" class="relative shrink-0 flex @container/file-header"><button id="save">Native Save</button><button id="native-mode">View source</button></div><div id="native-body" class="relative min-h-0 min-w-0 flex-1"><div id="native-viewer" class="absolute inset-y-0"><diffs-container id="source"></diffs-container></div></div></div></div></div></div></aside></div>
+<div id="browser" class="negative" data-app-shell-shared-local-frame><div data-app-shell-active-page="true"><div role="tabpanel" data-app-shell-tab-panel-controller="right" data-tab-id="browser-1"><div data-code-codex-owned="native-file-surface"></div><diffs-container></diffs-container></div></div></div>
+<div id="unknown" class="negative"><div role="tabpanel" data-app-shell-tab-panel-controller="right" data-tab-id="text-editor:local:C:/Fixture/unknown.ts"><div data-code-codex-owned="native-file-surface"></div><diffs-container></diffs-container></div></div>
 <script src="/fixture.js"></script><script>
 window.$=s=>document.querySelector(s);window.errors=[];addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
 window.cssStyle=document.createElement('style');cssStyle.textContent=rainCss;document.head.append(cssStyle);window.shadowStyles=[];
@@ -30,16 +33,30 @@ window.makeSource=host=>{const shadow=host.attachShadow({mode:'open'});shadow.in
 window.sourceRoot=makeSource($('#source'));window.browserRoot=makeSource($('#browser diffs-container'));window.unknownRoot=makeSource($('#unknown diffs-container'));
 window.s=s=>sourceRoot.querySelector(s);window.alpha=e=>{const color=getComputedStyle(e).backgroundColor;return color==='transparent'?0:color.startsWith('rgba(')?Number(color.slice(color.lastIndexOf(',')+1,-1)):1;};
 window.nativeField=s('[role=textbox]');window.original={field:nativeField,source:$('#source'),parent:$('#source').parentElement,text:nativeField.textContent,headerColor:getComputedStyle($('#save')).color,buttonColor:getComputedStyle($('#save')).backgroundColor,activeColor:getComputedStyle(s('[data-editor-active-line]')).backgroundColor,add:getComputedStyle(s('[data-addition]')).backgroundColor,del:getComputedStyle(s('[data-deletion]')).backgroundColor,caret:getComputedStyle(s('[data-caret]')).backgroundColor};window.saveClicks=0;$('#save').onclick=()=>saveClicks++;
-window.context={threadId:'thread_rain_fixture',rootPath:'C:/Fixture'};window.tools=new NativeFileTools({element:$('#host'),get context(){return context},enabled:true,pinnedPaths:()=>[],togglePin(){},openFile:async()=>false,mountPreview:()=>({dispose(){}})});tools.start();
+window.context={threadId:'thread_rain_fixture',rootPath:'C:/Fixture'};window.tools=new NativeFileTools({element:$('#host'),get context(){return context},enabled:true,mountPreview:()=>({dispose(){}})});tools.start();
+window.surface=()=>$('#panel [data-code-codex-owned="native-file-surface"]');
+window.sourceToolbar=()=>surface()?.shadowRoot?.querySelector('[role="toolbar"][aria-label="Source editing tools"]');
+window.setSource=source=>{$('#native-mode').textContent=source?'View preview':'View source';tools.refresh();};
 window.geometry=()=>JSON.stringify(['chat','backing','panel','native-header','native-body'].map(id=>{const e=$('#'+id),r=e.getBoundingClientRect();return{id,x:r.x,y:r.y,w:r.width,h:r.height,style:e.getAttribute('style')}}));window.baselineGeometry=geometry();window.rainOn=()=>document.documentElement.setAttribute('data-code-codex-code-rain-background','fixture');
 </script>`;
 const server=createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/fixture.js'?'text/javascript':'text/html');res.end(req.url==='/fixture.js'?bundle.outputFiles[0].text:html)});await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;
-const report={cssSource:relative(root,cssSource),cssSha256:hash(cssSource),fixtureSha256:hash(import.meta.filename),checks:[],failures:[],limits:['Actual source CSS and NativeFileTools run against synthetic public native markers/shadow paint; no native host mutation or acceptance.','Shadow style installation/removal is a fixture seam; production lifecycle integration is coordinator-owned.']};
+const report={inputsBefore,cssSource:relative(root,cssSource),cssSha256:hash(cssSource),fixtureSha256:hash(import.meta.filename),checks:[],failures:[],limits:['Actual source CSS and NativeFileTools run against synthetic public native markers/shadow paint; no native host mutation or acceptance.','Shadow style installation/removal is a fixture seam; production lifecycle integration is coordinator-owned.']};
 try{
  browser=await launchFixture(`http://127.0.0.1:${server.address().port}`);const ev=e=>browser.evaluate(e);
  const check=async(name,expression)=>{const actual=await ev(`Boolean(${expression})`);report.checks.push({name,passed:actual});if(!actual)report.failures.push(name);};
- await check('Fixture qualifies through actual NativeFileTools and Rain-off retains opaque native source',`!!document.querySelector('[data-code-codex-owned="native-file-tools"]')&&alpha($('#backing'))===1&&alpha($('#source'))===1&&alpha(s('pre'))===1&&alpha(s('[data-gutter]'))===1`);
+ await check('Fixture qualifies through actual NativeFileTools and Rain-off retains opaque native source',`!!document.querySelector('[data-code-codex-owned="native-file-surface"]')&&alpha($('#backing'))===1&&alpha($('#source'))===1&&alpha(s('pre'))===1&&alpha(s('[data-gutter]'))===1`);
+ await check('Preview keeps a connected zero-height surface while Source editing toolbar is hidden',`!!surface()?.isConnected&&surface().getBoundingClientRect().height===0&&!!sourceToolbar()?.hidden`);
  await ev('rainOn()');await delay(60);
+ await check('Preview reveals Rain without a visible editing toolbar or auxiliary content',`surface().getBoundingClientRect().height===0&&sourceToolbar().hidden&&alpha($('#backing'))===0&&alpha($('#source'))===0&&alpha(s('pre'))===0`);
+ await ev(`setSource(true)`);await delay(60);
+ await check('Source shows its editing toolbar on the same qualifying surface',`surface().isConnected&&!sourceToolbar().hidden&&surface().getBoundingClientRect().height>0&&alpha($('#backing'))===0&&alpha(s('pre'))===0`);
+ await ev(`setSource(false)`);await delay(60);
+ await check('Returning to Preview hides tools without releasing surface or changing native geometry',`surface().isConnected&&sourceToolbar().hidden&&surface().getBoundingClientRect().height===0&&alpha($('#backing'))===0&&alpha(s('pre'))===0&&geometry()===baselineGeometry`);
+ // A visible old toolbar is insufficient: only the qualified surface marker
+ // in the observed two-column structure owns native Rain paint.
+ await ev(`window.retainedSurface=surface();retainedSurface.dataset.codeCodexOwned='native-file-tools'`);await delay(60);
+ await check('Legacy toolbar marker cannot qualify native file transparency',`alpha($('#backing'))===1&&alpha($('#source'))===1&&alpha(s('pre'))===1`);
+ await ev(`retainedSurface.dataset.codeCodexOwned='native-file-surface'`);await delay(60);
  await check('Native right-panel contrast mask is painted once, without an inner duplicate',`Math.abs(alpha($('#file-page'))-.66)<.001&&alpha($('#backing'))===0`);
  // Reproduce the live shared-main nesting: utility alpha compounds with
  // the main mask even when the file's own inner backing is transparent.
@@ -67,9 +84,12 @@ try{
  await browser.command('Emulation.setEmulatedMedia',{features:[]});await ev(`document.documentElement.removeAttribute('data-code-codex-code-rain-background')`);await delay(60);
  await check('Rain off restores original source and backing paint',`alpha($('#backing'))===1&&alpha($('#source'))===1&&alpha(s('pre'))===1&&alpha(s('[data-gutter]'))===1`);
  await ev(`rainOn();tools.dispose()`);await delay(60);
- await check('Removing qualification tears down transparency without rewriting the native editor',`alpha($('#backing'))===1&&alpha($('#source'))===1&&alpha(s('pre'))===1&&!$('#panel [data-code-codex-owned="native-file-tools"]')&&nativeField===original.field&&nativeField.textContent===original.text`);
+ await check('Removing qualification tears down transparency without rewriting the native editor',`alpha($('#backing'))===1&&alpha($('#source'))===1&&alpha(s('pre'))===1&&!$('#panel [data-code-codex-owned="native-file-surface"]')&&nativeField===original.field&&nativeField.textContent===original.text`);
  await ev(`cssStyle.remove();shadowStyles.forEach(style=>style.remove())`);await delay(60);
  await check('Stylesheet teardown restores native colors without browser errors',`alpha($('#backing'))===1&&alpha($('#source'))===1&&alpha(s('pre'))===1&&alpha(s('[data-gutter]'))===1&&errors.length===0`);
+ report.inputsAfter=inputs();
+ report.sourceUnchangedDuringRun=JSON.stringify(report.inputsBefore)===JSON.stringify(report.inputsAfter);
+ if(!report.sourceUnchangedDuringRun)report.failures.push('Fixture inputs changed while running');
  report.passed=report.failures.length===0;
 }finally{writeFileSync(resolve(out,'result.json'),JSON.stringify(report,null,2)+'\n');await browser?.close();await new Promise(r=>server.close(r));await stop();}
 console.log(JSON.stringify({passed:report.passed,checks:report.checks.length,failures:report.failures,result:resolve(out,'result.json')}));assert.equal(report.passed,true);

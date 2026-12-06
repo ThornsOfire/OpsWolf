@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import {fixtureLegacyLayoutSource} from './legacy-layout-fixture.mjs';
 import {createServer} from 'node:http';
 import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
@@ -19,7 +21,7 @@ if(!/^[a-z0-9-]+$/.test(label))throw Error('Use a simple result label');
 const out=resolve(root,'artifacts/f58-native-tools/header-action-layout',label);mkdirSync(out,{recursive:true});
 const sourceFiles=['compact-native-header.ts','native-middle-pages.ts','editor-pane.ts'];
 const sources=Object.fromEntries(sourceFiles.map(name=>[name,createHash('sha256').update(readFileSync(resolve(root,'packages/explorer-ui/src/features/preview',name))).digest('hex')]));
-const bundle=await build({bundle:true,write:false,format:'iife',stdin:{contents:`
+const bundle=await build({bundle:true,write:false,format:'iife',define:{__CODE_CODEX_VERSION__:'"fixture"',__CODE_CODEX_PLUGIN_CATALOG__:'[]'},stdin:{contents:`${fixtureLegacyLayoutSource}
 import {CompactNativeHeader} from './features/preview/compact-native-header';
 import {NativeMiddlePages} from './features/preview/native-middle-pages';
 import {EditorPaneLayout} from './features/preview/editor-pane';
@@ -45,14 +47,15 @@ main{position:absolute;top:32px;width:100%;height:728px}#workspace{height:100%;d
 <div id="right-content" data-app-shell-titlebar-slot="content" data-app-shell-focus-area="right-panel"><div id="right-frame"><div id="native-strip" data-app-shell-tab-strip-controller="right"><span data-app-shell-tab-controller="right" data-tab-id="browser-1"><button id="native-page" aria-label="Example browser">B</button></span></div><div id="native-zero" data-app-shell-focus-area="right-panel"></div><span style="display:contents"><div id="add-wrap"><button id="native-add" aria-label="New tab">+</button></div></span></div></div>
 <div id="end" data-app-shell-header-slot="end"><div><div id="end-content" data-app-shell-header-slot-content><div id="new-wrap"><button id="hide" data-app-shell-focus-area="main" data-app-shell-workspace-layout-toggle="main" aria-label="Hide tabs">H</button></div></div></div></div></header>
 <main data-app-shell-main-surface="default"><div id="workspace"><div id="chat" data-app-shell-main-content-layout="thread-edge-scroll"><div id="chat-frame"><div data-response-annotation-conversation="thread123456">Synthetic response</div><div data-above-composer-conversation-id="thread123456"><textarea id="composer">Unsent synthetic draft</textarea></div></div></div><aside data-app-shell-focus-area="right-panel"><div id="native-frame"><div id="panel" role="tabpanel" data-app-shell-tab-panel-controller="right" data-tab-id="browser-1">Synthetic page</div></div></aside></div><div id="viewer"></div></main>
-</div></div><script src="/fixture.js"></script><script>
+</div></div><script>
 window.errors=[];addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
+</script><script src="/fixture.js"></script><script>
 window.$=s=>document.querySelector(s);window.counts={dots:0,summary:0,hide:0,add:0,newChat:0,page:0};
 $('#dots').onclick=()=>counts.dots++;$('#summary').onclick=()=>counts.summary++;$('#native-add').onclick=()=>counts.add++;$('#new-chat').onclick=()=>counts.newChat++;$('#native-page').onclick=()=>{counts.page++;$('#panel').hidden=false};
 $('#hide').onclick=()=>{counts.hide++;const hidden=!$('aside').hidden;$('aside').hidden=hidden;$('#hide').setAttribute('aria-label',hidden?'Show tabs':'Hide tabs');$('header').style.setProperty('--app-shell-titlebar-trailing-width',hidden?'0px':'81px')};
 window.compact=new controllers.CompactNativeHeader($('#viewer'));
 window.layout=new controllers.EditorPaneLayout($('#viewer'));
-window.middle=new controllers.NativeMiddlePages({element:document.body,context:{threadId:'thread123456',rootPath:'C:/fixture'},enabled:true,openFile:async()=>false,revealMiddle(){},announce(){}});
+window.middle=new controllers.NativeMiddlePages({element:document.body,layoutOwner:new FixtureLegacyLayoutOwner(document.body),context:{threadId:'thread123456',rootPath:'C:/fixture'},enabled:true,openFile:async()=>false,revealMiddle(){},announce(){}});
 window.original={titlebar:$('#titlebar').getAttribute('style'),mainSlot:$('#main-slot').getAttribute('style'),end:$('#end').getAttribute('style'),header:$('header').getAttribute('style'),right:$('#right-content').getAttribute('style')};
 window.nativeParents={dots:$('#dots').parentElement,summary:$('#summary').parentElement,page:$('#native-page').parentElement,panel:$('#panel').parentElement};
 window.getControls=()=>({dots:$('#dots'),summary:$('#summary'),hide:$('#hide'),add:$('#native-add'),newChat:$('#new-chat')});
@@ -75,6 +78,7 @@ async function qualify(name,{clicks=true}={}){
 }
 try{
  browser=await launchFixture(`http://127.0.0.1:${server.address().port}`);
+ assert.deepEqual(await browser.evaluate('errors'),[], 'Fixture modules and setup initialize');
  await browser.command('Emulation.setDeviceMetricsOverride',{width:2400,height:1600,deviceScaleFactor:1,mobile:false});
  await browser.evaluate(`document.body.style.zoom='1.2'`);
  await qualify('Native page and docked editor');
@@ -117,7 +121,7 @@ try{
  await browser.evaluate(`$('#page').removeAttribute('data-code-codex-compact-header');$('#toolbar').append(document.createElement('span'))`);await delay(100);
  await check('Disposed observer cannot recreate compact sizing',`!$('[data-code-codex-compact-header]')&&!$('style[data-code-codex-owned=compact-header]')`);
  await check('No browser exceptions',`errors.length===0`);
- const result={passed:checks.every(c=>c.passed),sources,assumptions:['Public baseline/overlap markers and CSS-zoom geometry: main slot grows from header minus 87px to minus 6px with unchanged end grid. Native CSS expressions producing this measured effect are synthetic.','Hosted Changes uses its ownership marker and retained native tab, not the real NativeDiffHost reader.'],checks,states,browserErrors:await browser.evaluate('errors')};
+ const result={passed:checks.every(c=>c.passed),sources,assumptions:['Legacy middle-page geometry uses an explicitly injected test owner; production qualification is checked separately.','Public baseline/overlap markers and CSS-zoom geometry: main slot grows from header minus 87px to minus 6px with unchanged end grid. Native CSS expressions producing this measured effect are synthetic.','Hosted Changes uses its ownership marker and retained native tab, not the real NativeDiffHost reader.'],checks,states,browserErrors:await browser.evaluate('errors')};
  writeFileSync(resolve(out,'result.json'),JSON.stringify(result,null,2)+'\n');
  console.log(JSON.stringify({passed:result.passed,checks:checks.length,failed:checks.filter(c=>!c.passed).map(c=>c.name),result:resolve(out,'result.json')}));
  if(!result.passed)process.exitCode=1;

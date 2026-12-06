@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {build, stop} from '../packages/explorer-ui/node_modules/esbuild/lib/main.js';
 import {launchFixture, delay} from './browser-fixture.mjs';
+import {fixtureLegacyLayoutSource} from './legacy-layout-fixture.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const ui = resolve(root, 'packages/explorer-ui');
@@ -18,7 +19,7 @@ const report = {
     .map(path => ({path, sha256: sha(path)})),
   checks: [], failures: [], passed: false,
   limits: [
-    'No hypothetical visibility policy imported; this exercises current production layers',
+    'Legacy component cases have explicit test admission. Modern cases use the production classifier with synthetic native dispatch.',
     'Fixture navigation adapter uses controlled public cancellation/leaveEditing ports, not production save/discard composition',
     'Fake preview IO provides synthetic text only; no real workspace/authenticated backend or stale-response policy qualification',
     'No live Dot route, cross-window/restart persistence or account-authority reset acceptance',
@@ -28,10 +29,12 @@ const bundle = await build({
   bundle: true, write: false, format: 'iife', target: ['chrome120'],
   define: {__CODE_CODEX_VERSION__: '"0.5.40"', __CODE_CODEX_PLUGIN_CATALOG__: '[]'},
   stdin: {resolveDir: resolve(ui, 'src'), loader: 'ts', contents: `
+    ${fixtureLegacyLayoutSource}
     import {registerMainPreviewElement, MAIN_PREVIEW_TAG} from './main-preview';
     import {PreviewWorkspaceController} from './features/workspace/preview-workspace';
+    import {existingNativeFileTab} from './host/native-file-tabs';
     registerMainPreviewElement();
-    Object.assign(window,{PreviewWorkspaceController,MAIN_PREVIEW_TAG});
+    Object.assign(window,{PreviewWorkspaceController,MAIN_PREVIEW_TAG,existingNativeFileTab});
   `},
 });
 stop();
@@ -41,12 +44,15 @@ html,body{margin:0;height:100%;font:14px sans-serif}main{position:relative;width
 </style><main class="main-surface"><header>Synthetic chat header</header><div id="chat"><p>Synthetic conversation</p><textarea id="native-composer">Untouched synthetic composer</textarea></div></main>
 <div id="host" data-placement="inline"></div><script src="/fixture.js"></script><script>
 window.errors=[];addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
-window.surface=document.querySelector('main');window.viewer=undefined;window.context={rootPath:'C:/synthetic-visibility',threadId:'fixture-chat-a'};
+window.surface=document.querySelector('main');window.viewer=undefined;window.productionLayout=undefined;window.context={rootPath:'C:/synthetic-visibility',threadId:'fixture-chat-a'};
 window.generation=1;window.noMain=false;window.editingPath=null;window.editDraft='';window.cancelNavigation=false;window.allowLeave=true;window.pendingReads=[];window.navigationEvents=[];
 const textView=path=>({kind:'text',path,name:path,text:'Synthetic file content',sizeBytes:22,truncated:false,editable:true,version:'a'.repeat(64),lineEnding:'lf'});
 const host={element:document.getElementById('host'),state:'ready',bridge:{available:true},settings:{collapsed:false},enabledPreviewers:new Set(),
  get context(){return window.context},get generation(){return window.generation},get mainPreviewSurface(){return noMain?undefined:surface},get mainPreview(){return viewer},
  get editingPath(){return window.editingPath},get editDraft(){return window.editDraft},editSaving:false,editError:undefined,
+ get blocksLegacyLayout(){return productionLayout?.blocksLegacyLayout(context)??false},
+ beginNativeOperation:()=>productionLayout?.beginOperation(context,()=>true),
+ openNativeFile:(path,line,current)=>productionLayout.openFile(context,path,current,line),
  collapse(){},renderVisible(){},announce(message){window.lastNotice=message},syncEditModeButton(){},reconcileEditingModification(){},
  async requestTextPreview(){return {...textView('north/notes.ts'),text:'first\\nUnsaved native draft\\n'}},
  leaveEditing(){if(!allowLeave)return false;window.editingPath=null;window.editDraft='';return true},
@@ -54,6 +60,7 @@ const host={element:document.getElementById('host'),state:'ready',bridge:{availa
  ensureMainPreview(){
    if(noMain)return undefined;
    if(!viewer){viewer=document.createElement(MAIN_PREVIEW_TAG);viewer.dataset.codeCodexOwned='true';
+     viewer.setLayoutOwner(productionLayout??new FixtureLegacyLayoutOwner(viewer));
      viewer.addEventListener('cle-main-preview-activate',event=>{
        navigationEvents.push(event.detail.kind);
        // Test-only public event adapter: rejected navigation must not mutate
@@ -146,6 +153,12 @@ try {
     const shadow=native.querySelector('diffs-container').attachShadow({mode:'open'});
     shadow.innerHTML='<div role="textbox" contenteditable="true">Unsaved native draft</div>';
     window.nativeField=shadow.firstElementChild;
+    window.productionLayout=new FixtureProductionLayoutOwner(viewer,async()=>({openFile:async(ctx,path)=>{
+      const button=existingNativeFileTab(surface,ctx,path);
+      button?.click();
+      return {status:button?'opened':'unavailable',placement:'right'};
+    }}));
+    viewer.setLayoutOwner(productionLayout);
     viewer.showEditor();
   `);
   await check('Modern native source keeps its buffer and space without an E control', `noE()&&!isVisible()&&!viewer.hasAttribute('data-editor-pane-open')&&nativeField.textContent==='Unsaved native draft'`);
@@ -208,8 +221,7 @@ try {
   await check('Direct native file selection keeps native width without allocating a legacy pane', `!isVisible() && !viewer.hasAttribute('data-editor-pane-open') && getComputedStyle(document.querySelector('#chat')).maxWidth==='98%'`);
   await e(`viewer.setState(emptyState);viewer.showEditor();fileTab.firstElementChild.setAttribute('aria-selected','false');settleSelection()`);
   await check('Leaving the native file does not allocate a legacy pane after show intent and refresh', `noE()&&!isVisible()&&!viewer.hasAttribute('data-editor-pane-open')&&getComputedStyle(document.querySelector('#chat')).maxWidth==='98%'`);
-  await e(`openFile();flushReads()`);
-  await e(`window.editingPath='same.txt';window.editDraft='Keep this fallback draft';controller.syncMainPreview();fileTab.firstElementChild.setAttribute('aria-selected','true');settleSelection()`);
+  await e(`controller.activePreviewPath='same.txt';window.editingPath='same.txt';window.editDraft='Keep this fallback draft';controller.syncMainPreview();fileTab.firstElementChild.setAttribute('aria-selected','true');settleSelection()`);
   await check('Modern native selection preserves populated retained tabs and draft without geometry or a second editor', `noE()&&!isVisible()&&!viewer.hasAttribute('data-editor-pane-open')&&!viewer.shadowRoot.querySelector('.code-editor')&&viewer.state.editor.draft==='Keep this fallback draft'&&editDraft==='Keep this fallback draft'&&controller.activePreviewPath==='same.txt'&&controller.previewTabs.some(tab=>tab.path==='same.txt')&&getComputedStyle(document.querySelector('#chat')).maxWidth==='98%'`);
   report.passed = report.failures.length === 0;
 } catch (error) {

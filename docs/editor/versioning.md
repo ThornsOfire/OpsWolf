@@ -1,5 +1,13 @@
 # OpsWolf versions
 
+**Alpha.34 candidate:** finds native action modules in Codex installations that moved the web UI to webview.asar. File-tree opens retain native right-pane ownership and format selection. The tree X is removed; collapse and menu Hide/Show remain. Qualification and activation precede actual-host opening acceptance.
+
+**Alpha.33 candidate:** exposes original native Search and file-mode controls directly, suppressing the redundant compact menu only after measured action readiness. Narrow headers reserve normal-flow space; open popups and insufficient space retain native access. This preserves native buffers, saves and word-wrap state. Qualification and owner activation remain separate from live acceptance.
+
+**Alpha.32 candidate:** restores readable scrolling native tabs, native Close all/pins, an immediately available qualified Source/Preview action and a Source-only save/wrap toolbar. The everyday pin/reader bar is retired while old bookmarks and historical/recovery readers are preserved. Rain surface lifetime is independent of mode; cold Home attachment handles the current popover header and late composer identity. The shared Home predicate also rebuilds the local multi-account package as 1.0.98; all other locked plugin entries stay unchanged. Native saves remain authoritative. Qualification, sealing and owner activation are separate; native wrap Off and failure/conflict acceptance remain limited.
+
+**Alpha.31 candidate:** stabilizes native pane ownership across file routes, rendering and adapters. Unknown layouts cannot open the standalone editor; retained legacy recovery keeps a safe Hide control and draft guards. Passive reads and delayed routing recheck ownership. Full candidate qualification and owner activation precede live acceptance; broader editor/tab cleanup remains separate.
+
 **Alpha.30 experimental:** supported right file tabs inside the shared main use the same existing contrast mask as chat, removing the remaining stacked utility mask. Standalone file masks remain. Tests stay deferred until before commit; equal-opacity visual acceptance follows activation.
 
 **Alpha.29 experimental:** removes the duplicate right-file Rain mask and clears the native source background at its observed CSS layer priority. Includes the small unused-code/documentation cleanup. Tests remain deferred until before commit; visual acceptance follows activation.

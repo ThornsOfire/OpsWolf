@@ -6,7 +6,7 @@ The idea is simple: you already have Codex, so you should not need a pile of dev
 
 ## Version and migration status
 
-The latest local development checkpoint is alpha.30. A matching alpha.30 portable ZIP is planned alongside the source and homepage update. Packaging, artifact verification and the exact download/checksum remain publication preparation steps. Use the exact version/hash attached to the supplied download; older packages can have the separate editor and E button shown in historical screenshots. Alpha.26 and later use native right-panel ownership. [Current migration and remaining gaps](migration-status.md). Do not infer package availability or recipient acceptance from local regression results.
+**OpsWolf 0.1.0-alpha.34** is running locally. The matching portable ZIP and hosted build are in preparation. The download link, checksum and first-recipient test are pending. Check the version and hash for the exact ZIP you are offered. Alpha.34 uses native right-panel ownership. Older packages can have the separate editor and E button shown in historical screenshots. [Current migration and remaining gaps](migration-status.md).
 
 ## What you need
 
@@ -52,7 +52,7 @@ Record the package version/revision, ZIP hash, Windows version and actual Codex 
 | --- | --- |
 | Start from a newly extracted folder | OpsWolf opens without developer tools or a maintainer's cache; failures explain what is missing |
 | Open a disposable project | The file tree follows the selected project |
-| Preview, Edit, Save and reopen a sample text file | The saved disk contents match your edit; tabs and word wrap remain usable |
+| Open a disposable Markdown file, switch to Source, edit, choose Save now and reopen | The saved disk contents match your edit. Preview and Source remain accessible when supported, and the toolbar reports native wrap state. |
 | Open Changes, then Clear list and Show all | Review controls work without changing files or Git history |
 | Enable Code Rain, change settings and Save | The background and controls work; disabling restores the previous appearance |
 | Save a Rain blend preset, close and reopen normally | Saved settings return; unexpected differences are recorded |

@@ -1,6 +1,6 @@
 # OpsWolf
 
-OpsWolf adds a file explorer, an editor and a place to review changes beside your Codex chat. Keep the conversation going while you read, edit and check the actual files.
+OpsWolf adds a file explorer, file tools and a place to review changes beside your Codex chat. Keep the conversation going while you read, edit and check the actual files.
 
 Built on [Code-Codex](https://github.com/Rice-dog/code-codex), maintained independently. This is an unofficial community project, with no affiliation to OpenAI.
 
@@ -10,25 +10,25 @@ I wanted a file tree on the left, chat in the middle, and somewhere on the right
 
 So yeah, that escalated pretty quickly lol.
 
-**This is still an alpha, so expect a few rough edges.** There's no setup wizard yet. You'll need Windows and the official Codex desktop app. We have a ZIP you can unpack and run without installing coding tools, but we're still testing it before putting out a public release. Testing it on another PC is next.
+**This is still an alpha, so expect a few rough edges.** There's no setup wizard yet. You'll need Windows and the official Codex desktop app. The portable ZIP runs without coding tools. We're preparing the alpha.34 ZIP now, and trying it on another PC is still on the list.
 
-### Catching up with Codex — alpha.30
+### Catching up with Codex — alpha.34
 
-We're preparing **OpsWolf 0.1.0-alpha.30** and its portable package, built on **Code-Codex v0.6.0**. I've been using alpha.30 locally, and it's feeling much better. There's still work to do before all the pieces feel like they belong together.
+I'm running **OpsWolf 0.1.0-alpha.34** locally, built on **Code-Codex v0.6.0**. The portable package is in preparation.
 
 Codex added its own file tabs and editing while we were building ours. Suddenly we had two editors trying to use the same space. Headers overlapped, the tree sometimes covered chat, and opening a file could leave you wondering which editor you were supposed to use. Fun times lol.
 
-So we stopped trying to give it another editor on the side. **Chat stays in the main pane, Codex handles the right-hand tabs, and OpsWolf adds its tools there.** You can have files and browser pages on that side. The old E button is gone; use the native panel controls instead.
+**Chat stays in the main pane, Codex handles the right-hand tabs, and OpsWolf adds its tools there.** File and browser tabs can sit side by side in that tab row. The old E button is gone. Use the native panel controls.
 
-The tree now keeps its space when I toggle the Codex sidebar, Rain is working again, and the file panel finally matches the rest of the background. Some of our old conveniences still need to come back. I'd rather be clear about that than pretend the migration finished every part of the job.
+The tree keeps its space when I toggle the Codex sidebar, and Rain can show through supported file panels. Alpha.34 fixes file opens on newer Codex installs that put the web UI in `webview.asar`. The tree's X is gone too. Use the collapse arrow or **Hide/Show File Tree** in the OpsWolf menu.
 
 ### Read it, then work on it
 
-Open a file from the explorer or a supported chat link and it opens on the right, with your conversation still beside it. Codex handles the editing; our tools appear in supported file tabs.
+Open a file from the explorer or a supported chat link to keep it beside the conversation. On supported layouts, the native tab row scrolls when it fills up. **Close all** uses Codex's own close action and keeps native pins. Right-click a tab for **Pin to sidebar**. If you have older OpsWolf pins, **Saved bookmarks** opens those files on request. Bookmarks remember file paths. Unsaved edits live in the editor.
 
-You'll find Pins and **Saved file preview** in our bar. The preview is an extra read-only view of what's saved on disk, which can be different from what you're still editing. It's useful for our preview plugins, but I want the everyday file controls to be simpler: a clear Preview/Edit choice and obvious save controls. That part isn't there yet.
+On supported files, look for **View source** or **View preview** in the file header. In qualified editable Source tabs, a small toolbar shows the native autosave status and offers **Save now** to ask Codex to save immediately. The word-wrap label reports what Codex is doing. There's no wrap switch there yet. Preview uses the native view, and there's still a read-only reader for historical comparisons and retained drafts.
 
-**The screenshots below are outdated.** We're keeping them to show the earlier editor while we prepare new ones. They don't show alpha.30's native tab layout.
+**The screenshots below are outdated.** We're keeping them to show the earlier editor while we prepare new ones. Alpha.34 uses the native tab layout described above.
 
 ![Outdated screenshot: OpsWolf Markdown preview beside chat](docs/images/editor-preview-demo.png)
 
@@ -36,9 +36,7 @@ You'll find Pins and **Saved file preview** in our bar. The preview is an extra 
 
 ![Outdated screenshot: OpsWolf source editor](docs/images/editor-edit-demo.png)
 
-*Outdated screenshot — the earlier Edit mode, including the Save, wrap and tab controls. Those controls haven't all returned in the new layout.*
-
-I also miss our scrolling tabs, open-files list and Close all button. Bringing those conveniences to the native tabs is on the list, along with Pins in Codex's own Files view. Pins remember files, not unsaved edits.
+*Outdated screenshot — the earlier Edit mode, including the Save, wrap and tab controls. The new layout puts its controls in Codex's native file panel.*
 
 ### See what changed without losing the conversation
 
@@ -61,7 +59,7 @@ This shows changes Codex has recorded. It can miss edits made by hand or through
 - **Point at the actual lines.** In the saved-file reader, select text and right-click to cite it in chat, copy a citation, or collect several ranges. Clicking a reference opens and highlights its source. It works across supported text formats.
 - **Keep your reading position.** Scroll up to read without the feed constantly pulling you away. Sending your next message resumes following the conversation.
 - **Find the right file.** File links in chat open in the editor when they're inside the current project. Dragging a file from the explorer into chat supplies its full location.
-- **Make it comfortable.** Settings include an optional typing-speed counter and first-chat sidebar collapse. Legacy source wrap/minimap preferences do not control the native editor. Our menu/settings name and logo can use your own saved identity profile; Windows identity aisn't changed by that (yet).
+- **Make it comfortable.** Settings include an optional typing-speed counter and first-chat sidebar collapse. Legacy source wrap/minimap preferences do not control the native editor. Our menu/settings name and logo can use your own saved identity profile; Windows identity isn't changed by that (yet).
 - **Add some atmosphere.** Optional preview plugins and backgrounds live in Preview Market. [Code Rain](https://github.com/ThornsOfire/OpsWolf-Code-Rain) adds configurable rain; [Nova Fox](https://github.com/ThornsOfire/nova-fox-companion) is a separate companion with optional OpsWolf integration.
 
 Open **OpsWolf → OpsWolf settings…** for our preferences. Open **OpsWolf → Preview Market** to add or enable preview plugins and backgrounds. With Rain active, the background-settings button at the top of the explorer opens its controls directly. If you've chosen your own app label, look under that menu name instead.
@@ -72,11 +70,10 @@ Open **OpsWolf → OpsWolf settings…** for our preferences. Open **OpsWolf →
 
 ### A few rough edges, because alpha means alpha
 
-- **Saving should be clearer.** I can edit a file and switch tabs without losing the edit, but that doesn't tell me whether it's saved to disk. We still need to confirm that properly and make the controls easier to find.
-- **Busy tab bars need help.** Native tabs get squished when you open a lot. Scrolling, an open-tabs list and Close all/others/right are on the list, with proper protection for unsaved work.
-- **Pins aren't everywhere yet.** Our file tools have bookmarks; Codex's New Tab → Files view doesn't have our Pins bar.
+- **Saving needs more live checks.** An earlier disposable file test confirmed native autosave and reopening. On alpha.34, I've opened files from the tree and the tabs look good so far. A fresh save-to-disk and reopen check, along with failed saves and conflicts, is still pending.
+- **Busy tab bars could still use an open-tabs list.** That and extra shortcuts remain future work.
+- **Pins live in the native tab menu.** Codex's New Tab → Files view has no OpsWolf bookmark list.
 - **Rain still has gaps.** File transparency looks good on my setup, but New Tab and Changes are still opaque. Other themes need more work too. Disable your active background before enabling another.
-- **Some extra UI needs a rethink.** Once the native file controls are clearer, we'll revisit whether the separate Saved file preview still earns its space.
 - **Big files have limits.** Our reader supports complete text up to 10 MiB; the older OpsWolf editor stops editing at 512 KiB. Codex's own editor has its own behavior.
 - **There's cleanup left.** Some old code and tests still serve a purpose, and some won't. We'll sort that out as the workflow settles. Citations can still show ugly long links, too.
 - Updates can break things we rely on. **Review updates** tells you when a new Code-Codex version is available, and we stop its installer from replacing OpsWolf. Codex itself can still update through Windows or the Store. To restart OpsWolf, save your work, close it normally and use your OpsWolf launcher again. The built-in Restart button is blocked because it can reopen without our additions. [How updates work](docs/editor/manual-updates.md).
@@ -87,7 +84,7 @@ The [user guide](docs/editor/README.md) has more help, and [known issues](docs/e
 
 ### Getting started today
 
-Existing test downloads are on GitHub under **Actions**; check the exact version in the run and package. We're preparing the alpha.30 portable package for this update and will link the exact download when it's ready. You'll need to sign in to download it. There isn't a public alpha Release yet, and these test downloads expire. The [download and launch guide](docs/editor/portable.md) walks you through it.
+Existing test downloads are on GitHub under **Actions**; check the exact version in the run and package. We're preparing the alpha.34 portable package. Its hosted build and download are pending. You'll need to sign in to download it. There isn't a public alpha Release yet, and these test downloads expire. The [download and launch guide](docs/editor/portable.md) walks you through it.
 
 1. Download the test package and unpack the outer ZIP. There's an OpsWolf ZIP inside; unpack that one too.
 2. Save your work and close Codex normally.
@@ -130,7 +127,7 @@ If something breaks in our additions, report it to this fork with your versions,
 | --- | --- |
 | Implementation | `candidate/planned-development`; [source branch](https://github.com/ThornsOfire/OpsWolf/tree/candidate/planned-development). `main` is a documentation landing page; `feature/right-editor-pane` is the historical baseline. |
 | Versions | See [fork metadata](cursadex-version.json) for the display version and [Cargo.toml](Cargo.toml) for the inherited package version. This integration targets upstream Code-Codex v0.6.0. [Rain has its own plugin version](releases/plugins/appearance/code-rain/manifest.json). The source revision, package version, local handoff and running build each have their own identity. |
-| Qualification | Alpha.30 local deferred regression: 73 gates passed, with two unchanged build gates reused after identity checks (75 passing dispositions). Native suite: 499 passed, 0 failed, 24 inherited ignores. One fixture setup correction preserved its assertions; no product fix was needed. These are local results, not fresh hosted CI, clean-machine qualification or complete live acceptance. [Current status](docs/editor/migration-status.md). |
+| Qualification | Alpha.34 passed all 81 local gates, with 51 fresh checks, 30 verified retained passes and no waivers. Native suite: 501 passed, zero failed, 24 inherited ignores. Hosted CI, clean-machine qualification and full live acceptance remain pending. [Current status](docs/editor/migration-status.md). |
 | Legacy naming | Formerly Cursadex. Preserve `cursadex-*` metadata, event/storage keys, CSS hooks and technical launch names. Branding changes do not authorize migrations or identifier refactors. |
 | Portability | No maintainer Desktop layout, app-state paths, personal identity artwork or external workspace scripts required by a clone. No public installer/fresh-machine certification yet. |
 
@@ -176,7 +173,7 @@ Pair UI/backend versions. This command uses mutable build outputs, not an immuta
 
 ### Migration status
 
-The modern pane ownership migration is implemented through alpha.30; the save/Preview-Edit controls, native tab overflow and bulk-close conveniences, complete Pins integration and remaining Rain surfaces are backlog work. Do not treat native tab-switch persistence as verified disk persistence. See [migration status](docs/editor/migration-status.md) for local checks, owner observations and pending acceptance. The current source keeps legacy draft protections and older-host paths; cleanup must trace consumers before removing them.
+Alpha.34 runs locally with native pane ownership, qualified file and tab controls, and action module discovery for split Codex archives. Tree opening and tabs are owner-observed. Current-build disk persistence, bulk-close behavior and remaining Rain surfaces still need live checks. See [migration status](docs/editor/migration-status.md) for evidence and pending acceptance. The current source keeps legacy draft protections and older-host paths; cleanup must trace consumers before removing them.
 
 ### Runtime contracts
 

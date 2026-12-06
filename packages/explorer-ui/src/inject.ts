@@ -19,6 +19,7 @@ import { CodeCodexElement } from "./app/explorer-element";
 import { GLOW_HORIZON_BACKGROUND_ATTRIBUTE, GLOW_HORIZON_BACKGROUND_COLOR_PROPERTY, PARTICLE_BACKGROUND_ATTRIBUTE, PARTICLE_BACKGROUND_COLOR_PROPERTY } from "./core/configuration/explorer";
 import {
   activePageElements,
+  COMPOSER_THREAD_SELECTOR,
   isClippedMainSurface,
   isTemporaryLocalThreadAlias,
   MAIN_SURFACE_SELECTOR,
@@ -613,14 +614,34 @@ function workspaceMountChanged(records: readonly MutationRecord[]): boolean {
   });
 }
 
+const homeIdentityAttributes = [
+  "data-above-composer-conversation-id", "data-response-annotation-conversation",
+  "data-app-shell-shared-local-frame", "data-app-shell-main-surface", "data-app-shell-page-surface",
+];
+const homeVisibilityAttributes = ["hidden", "inert", "aria-hidden"];
+const homeVisibilitySelector = `${MAIN_SURFACE_SELECTOR},${COMPOSER_THREAD_SELECTOR}`;
+
+function homeMountChanged(records: readonly MutationRecord[]): boolean {
+  return records.some(record => {
+    if (record.type !== "attributes" || !record.attributeName || !(record.target instanceof Element) ||
+        record.target.closest(OWNED_EXPLORER_SELECTOR)) return false;
+    return homeIdentityAttributes.includes(record.attributeName) ||
+      (homeVisibilityAttributes.includes(record.attributeName) &&
+        (record.target.matches(homeVisibilitySelector) || !!record.target.querySelector(homeVisibilitySelector)));
+  });
+}
+
 function installRemountObserver(): void {
   if (remountObserver || !document.documentElement || !remountEnabled) return;
   remountObserver = new MutationObserver(records => {
-    if (nativeStructureChanged(records) || workspaceMountChanged(records)) scheduleMountReconciliation();
+    if (nativeStructureChanged(records) || workspaceMountChanged(records) || homeMountChanged(records)) scheduleMountReconciliation();
   });
   remountObserver.observe(document.documentElement, {
     childList: true, subtree: true, attributes: true,
-    attributeFilter: ["data-app-shell-active-page", "data-app-shell-workspace-row", "data-app-shell-workspace", "aria-current", "data-sidebar-destination"],
+    attributeFilter: [
+      "data-app-shell-active-page", "data-app-shell-workspace-row", "data-app-shell-workspace", "aria-current",
+      "data-sidebar-destination", ...homeIdentityAttributes, ...homeVisibilityAttributes,
+    ],
   });
   if (!dismissListenerInstalled) {
     dismissListenerInstalled = true;

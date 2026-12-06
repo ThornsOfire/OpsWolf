@@ -1,3 +1,4 @@
+import {fixtureLegacyLayoutSource} from './legacy-layout-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {resolve} from 'node:path';
@@ -5,7 +6,7 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 import {build,stop} from '../packages/explorer-ui/node_modules/esbuild/lib/main.js';
 import {launchFixture,delay} from './browser-fixture.mjs';
 const ui=resolve(import.meta.dirname,'../packages/explorer-ui');
-const bundle=await build({bundle:true,write:false,format:'iife',define:{__CODE_CODEX_VERSION__:'"0.5.40"',__CODE_CODEX_PLUGIN_CATALOG__:'[]'},stdin:{contents:`import {ChangeReviewController,normalizeNativePage} from './features/workspace/change-review';import {registerMainPreviewElement,MAIN_PREVIEW_TAG} from './main-preview';import {PreviewWorkspaceController} from './features/workspace/preview-workspace';registerMainPreviewElement();Object.assign(window,{ChangeReviewController,normalizeNativePage,fixtureTag:MAIN_PREVIEW_TAG,PreviewWorkspaceController});`,resolveDir:resolve(ui,'src'),loader:'ts'}});
+const bundle=await build({bundle:true,write:false,format:'iife',define:{__CODE_CODEX_VERSION__:'"0.5.40"',__CODE_CODEX_PLUGIN_CATALOG__:'[]'},stdin:{contents:`${fixtureLegacyLayoutSource}import {ChangeReviewController,normalizeNativePage} from './features/workspace/change-review';import {registerMainPreviewElement,MAIN_PREVIEW_TAG} from './main-preview';import {PreviewWorkspaceController} from './features/workspace/preview-workspace';registerMainPreviewElement();Object.assign(window,{ChangeReviewController,normalizeNativePage,fixtureTag:MAIN_PREVIEW_TAG,PreviewWorkspaceController});`,resolveDir:resolve(ui,'src'),loader:'ts'}});
 const html=`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#191919;color:#eee;font:14px system-ui}main{position:relative;height:900px;width:1200px}header{height:50px}#chat{height:850px;padding:12px}#composer{position:absolute;bottom:10px;left:10px;width:600px}textarea{width:100%;height:80px;background:#303030;color:inherit}.native-card{padding:12px;border:1px solid gray;margin-bottom:12px}</style><main class="main-surface"><header>Native header</header><div id="chat"><div id="feed"></div><div id="composer" data-codex-composer-root><div data-above-composer-conversation-id="thread-fixture"></div><textarea>Existing unsent prompt</textarea></div></div></main><script>window.__CODE_CODEX_BOOTSTRAP__={codexVersion:'26.1023.6123.0'};</script><script src="/core.js"></script><script>
 window.errors=[];addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
 window.actions=[];window.openCalls=0;window.nativeTabs=0;window.undoCalls=0;window.failure=false;window.nextReview=false;
@@ -16,7 +17,7 @@ window.latest={id:'turn-review',completedMs:100000,status:'completed',messageIds
 window.older={id:'turn-old',completedMs:90000,status:'interrupted',messageIds:['msg-old'],omitted:1,files:[{relativePath:'image.png',kind:'update',content:null}]};
 window.newer={id:'turn-new',completedMs:200000,status:'completed',messageIds:['msg-new'],omitted:0,files:[{relativePath:'new.md',kind:'add',content:'--- /dev/null\\n+++ b/new.md\\n@@ -0,0 +1 @@\\n+new response\\n'}]};
 window.bridge={available:true,request:async(method,p)=>{actions.push({method,...p});if(failure)throw Error('Disconnected');if(method!=='explorer.changes.native')throw Error('Unexpected filesystem request');const pages=nextReview?[null,newer,latest,older]:[null,latest,older];const index=p.cursor?Number(p.cursor):0;const r=pages[index];return {review:r,nextCursor:index<pages.length-1?String(index+1):null,turnId:r?.id??'shell-only-turn'};}};
-window.viewer=document.createElement(fixtureTag);document.querySelector('main').append(viewer);
+window.viewer=document.createElement(fixtureTag);viewer.setLayoutOwner(new FixtureLegacyLayoutOwner(viewer));document.querySelector('main').append(viewer);
 window.host={element:document.body,state:'ready',context,bridge,mainPreviewSurface:document.querySelector('main'),mainPreview:viewer,editingPath:null,editDraft:'',editSaving:false,enabledPreviewers:new Set(),settings:{collapsed:false},generation:1,collapse(){},reportEditingConflict(){},renderVisible(){},announce(){},syncEditModeButton(){},ensureMainPreview:()=>viewer,detachMainPreview(){},clearEditing(){return false;},leaveEditing(){return true;}};
 window.workspace=new PreviewWorkspaceController(host);
 viewer.addEventListener('cle-main-preview-activate',e=>{workspace.activePreviewPath=e.detail.kind==='file'?e.detail.path:null;workspace.syncMainPreview();});
@@ -75,7 +76,7 @@ try{
  await ev(`failure=false;q('.retry').click()`);await until(`q('.toggle')?.textContent.includes('1 file')`);
  await check('Retry recovers native review without losing files or prompt',`document.querySelector('#native-new').style.display==='none'&&document.querySelector('#composer textarea').value==='Existing unsent prompt'`);
  await check('Unsafe paths and invalid turn IDs are rejected',`(()=>{for(const value of [{review:{...latest,files:[{relativePath:'../secret',kind:'add',content:'bad'}]},turnId:latest.id,nextCursor:null},{review:{...latest,id:'bad/id'},turnId:'bad/id',nextCursor:null}]){try{normalizeNativePage(value);return false}catch{}}return true})()`);
- await ev(`ports.nativePanelOwnsLayout=true;window.sourceOpens=[];ports.openSource=path=>sourceOpens.push(path);window.beforeNative=nativeTabs;window.beforeOpens=openCalls;`);await delay(650);
+ await ev(`ports.blocksLegacyLayout=true;window.sourceOpens=[];ports.openSource=path=>sourceOpens.push(path);window.beforeNative=nativeTabs;window.beforeOpens=openCalls;`);await delay(650);
  await check('Modern presentation restores original native cards',`document.querySelector('#native-new').style.display!=='none'&&document.querySelector('#native-latest').style.display!=='none'`);
  await ev(`document.querySelector('#native-new .original-view').click()`);
  await check('Modern View changes keeps native click owner instead of opening an OpsWolf pane',`nativeTabs===beforeNative+1&&openCalls===beforeOpens`);

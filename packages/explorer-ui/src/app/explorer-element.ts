@@ -49,9 +49,9 @@ import { PreviewRequestsController } from "../features/workspace/preview-request
 import { PreviewWorkspaceController } from "../features/workspace/preview-workspace";
 import {CitationController} from '../features/workspace/citations';
 import {ChatFileLinks} from '../features/workspace/chat-file-links';
-import {hasNativeFileTabHost,selectedNativeFileTab} from '../host/native-file-tabs';
 import {NativePanelOwner} from '../features/preview/native-panel-owner';
 import {NativeFileTools} from '../features/preview/native-file-tools';
+import {NativeTabTools} from '../features/preview/native-tab-tools';
 import type {MainPreviewFileView} from '../file-preview/contracts';
 import {citationRelativePath} from '../features/preview/citation-model';
 import {resolvePreviewLink} from '../features/preview/link-policy';
@@ -141,8 +141,13 @@ export class CodeCodexElement extends HTMLElement {
         get context(){return owner.#workspaceSession.context;},
         get bridge(){return owner.#workspaceSession.bridge;},
         get mainPreviewSurface(){return owner.#mainPreviewSurface;},
-        get nativePanelOwnsLayout(){return owner.#nativePanelOwner.usesNativeLayout();},
-        openNativeComparison:(view,path)=>owner.#openNativeComparison(view,path),
+        get blocksLegacyLayout(){return owner.#nativePanelOwner.blocksLegacyLayout(owner.#workspaceSession.context);},
+        beginNativeOperation:()=>{
+            const context=owner.#workspaceSession.context,generation=owner.#workspaceSession.generation;
+            return context?owner.#nativePanelOwner.beginOperation(context,()=>owner.#connected&&!owner.#dismissed&&
+                owner.#workspaceSession.context===context&&owner.#workspaceSession.generation===generation):undefined;
+        },
+        openNativeComparison:(view,path,current)=>owner.#openNativeComparison(view,path,current),
         openNativeFile:(path,line,current)=>owner.#openExplicitFile(path,line,current),
         get editingPath(){return owner.#previeweditingSettings.drafts.path;},
         get leaveEditing(){return owner.#previeweditingSettings.leaveEditing.bind(owner.#previeweditingSettings);},
@@ -283,14 +288,14 @@ export class CodeCodexElement extends HTMLElement {
     #previeweditingSettingsValue: PreviewEditingController | undefined;
     get #previeweditingSettings(): PreviewEditingController { if (!this.#previeweditingSettingsValue) {
         const owner = this;
-        this.#previeweditingSettingsValue = new PreviewEditingController({get connected(){return owner.#connected;},get dismissed(){return owner.#dismissed;},get workspaceSession(){return owner.#workspaceSession;},get activePreviewPath(){return owner.#activePreviewPath;},get editModeButton(){return owner.#editModeButton;},get nativePanelOwnsLayout(){return owner.#nativePanelOwner.usesNativeLayout();},restoreDetachedTab:saved=>owner.#previewWorkspace.restoreDetachedTab(saved),activatePreviewPath:path=>{owner.#activePreviewPath=path;},
+        this.#previeweditingSettingsValue = new PreviewEditingController({get connected(){return owner.#connected;},get dismissed(){return owner.#dismissed;},get workspaceSession(){return owner.#workspaceSession;},get activePreviewPath(){return owner.#activePreviewPath;},get editModeButton(){return owner.#editModeButton;},get blocksLegacyLayout(){return owner.#nativePanelOwner.blocksLegacyLayout(owner.#workspaceSession.context);},restoreDetachedTab:saved=>owner.#previewWorkspace.restoreDetachedTab(saved),activatePreviewPath:path=>{owner.#activePreviewPath=path;},
             element: owner, get previewTabs() { return owner.#previewWorkspace.tabStore.items; }, schedulePreview: (...args) => owner.#previewWorkspace.schedulePreview(...args), announce: (...args) => owner.#announce(...args), syncMainPreview: (...args) => owner.#previewWorkspace.syncMainPreview(...args), get threadId() { return owner.#workspaceSession.threadId; }, get nativeReconnectMarker() { return owner.#nativeReconnectMarker; }, ensureMainPreview: (...args) => owner.#ensureMainPreview(...args), renderVisible: (...args) => owner.#treeinteractionSettings.renderVisible(...args), get bridge() { return owner.#workspaceSession.bridge; }, get context() { return owner.#workspaceSession.context; }, get mainPreview() { return owner.#mainPreview; }, get generation() { return owner.#workspaceSession.generation; }, get previewSessionRevision() { return owner.#previewWorkspace.previewSessionRevision; }, flushQueuedMainPreviewReconcile: (...args) => owner.#flushQueuedMainPreviewReconcile(...args), flushQueuedThreadSwitch: (...args) => owner.#flushQueuedThreadSwitch(...args), previewView: (...args) => owner.#previewWorkspace.previewView(...args), flushQueuedNativeReconnect: (...args) => owner.#flushQueuedNativeReconnect(...args)
         });
     } return this.#previeweditingSettingsValue; }
     #previewrequestsSettingsValue: PreviewRequestsController | undefined;
     get #previewrequestsSettings(): PreviewRequestsController { if (!this.#previewrequestsSettingsValue) {
         const owner = this;
-        this.#previewrequestsSettingsValue = new PreviewRequestsController({get session(){return owner.#workspaceSession;},get previewTabs() { return owner.#previewWorkspace.tabStore.items; },get enabledPreviewers() { return owner.#enabledPreviewers; },syncMainPreview: (...args) => owner.#previewWorkspace.syncMainPreview(...args),announce: (...args) => owner.#announce(...args),previewView: (...args) => owner.#previewWorkspace.previewView(...args),get connected() { return owner.#connected; },get dismissed() { return owner.#dismissed; },get previewSessionRevision() { return owner.#previewWorkspace.previewSessionRevision; },get mainPreview() { return owner.#mainPreview; },get mainPreviewSurface() { return owner.#mainPreviewSurface; },});
+        this.#previewrequestsSettingsValue = new PreviewRequestsController({get blocksLegacyLayout(){return owner.#nativePanelOwner.blocksLegacyLayout(owner.#workspaceSession.context);},get session(){return owner.#workspaceSession;},get previewTabs() { return owner.#previewWorkspace.tabStore.items; },get enabledPreviewers() { return owner.#enabledPreviewers; },syncMainPreview: (...args) => owner.#previewWorkspace.syncMainPreview(...args),announce: (...args) => owner.#announce(...args),previewView: (...args) => owner.#previewWorkspace.previewView(...args),get connected() { return owner.#connected; },get dismissed() { return owner.#dismissed; },get previewSessionRevision() { return owner.#previewWorkspace.previewSessionRevision; },get mainPreview() { return owner.#mainPreview; },get mainPreviewSurface() { return owner.#mainPreviewSurface; },});
     } return this.#previewrequestsSettingsValue; }
     #updatesSettingsValue: UpdatesController | undefined;
     get #updatesSettings(): UpdatesController { if (!this.#updatesSettingsValue) {
@@ -612,7 +617,6 @@ export class CodeCodexElement extends HTMLElement {
     readonly #collapseButton: HTMLButtonElement;
     readonly #collapsedTab: HTMLButtonElement;
     readonly #refreshButton: HTMLButtonElement;
-    readonly #disableButton: HTMLButtonElement;
     readonly #fileSearchToolbar: HTMLElement;
     readonly #fileFilterInput: HTMLInputElement;
     readonly #fileFilterEmpty: HTMLElement;
@@ -638,7 +642,6 @@ export class CodeCodexElement extends HTMLElement {
             <button class="icon-button background-settings-shortcut" type="button" aria-label="Background settings" aria-haspopup="dialog" aria-controls="cle-code-rain-settings cle-preview-market" aria-expanded="false">${icons.sliders}</button>
             <button class="icon-button refresh" type="button" data-tooltip="Refresh visible directories" aria-label="Refresh visible directories">${icons.refresh}</button>
             <button class="icon-button collapse" type="button" data-tooltip="Collapse explorer" aria-label="Collapse explorer">${icons.collapse}</button>
-            <button class="icon-button disable" type="button" data-tooltip="Hide until a conversation is selected" aria-label="Hide Code-Codex until a conversation is selected">${icons.close}</button>
           </div>
         </header>
         <div class="file-search-toolbar" hidden>
@@ -898,7 +901,6 @@ export class CodeCodexElement extends HTMLElement {
         this.#collapseButton = this.#required<HTMLButtonElement>(".collapse");
         this.#collapsedTab = this.#required<HTMLButtonElement>(".collapsed-tab");
         this.#refreshButton = this.#required<HTMLButtonElement>(".refresh");
-        this.#disableButton = this.#required<HTMLButtonElement>(".disable");
         this.#fileSearchToolbar = this.#required<HTMLElement>(".file-search-toolbar");
         this.#fileFilterInput = this.#required<HTMLInputElement>(".file-filter");
         this.#fileFilterEmpty = this.#required<HTMLElement>(".file-filter-empty");
@@ -912,6 +914,7 @@ export class CodeCodexElement extends HTMLElement {
     #chatFileLinks:ChatFileLinks|undefined;
     #nativeDiffHost:NativeDiffHost|undefined;
     #nativeFileTools:NativeFileTools|undefined;
+    #nativeTabTools:NativeTabTools|undefined;
     #nativeReader:CodeCodexMainPreviewElement|undefined;
     #nativeReaderCurrent:(()=>boolean)|undefined;
     #nativeAuxiliaryView:{context:ExplorerContext;path:string;view:MainPreviewFileView}|undefined;
@@ -941,29 +944,35 @@ export class CodeCodexElement extends HTMLElement {
         const reviewPorts={element:this,
             get bridge(){return owner.#workspaceSession.bridge;},get context(){return owner.#workspaceSession.context;},
             get enabled(){return owner.#connected&&!owner.#dismissed&&owner.#homeViewActive&&(owner.#state==='ready'||owner.#state==='empty');},
-            get nativePanelOwnsLayout(){return owner.#nativePanelOwner.usesNativeLayout();},
+            get blocksLegacyLayout(){return owner.#nativePanelOwner.blocksLegacyLayout(owner.#workspaceSession.context);},
             openSource:(path:string)=>{void owner.#openExplicitFile(path);},
             openDiff:(id:string,path:string,content:string,openSourcePath?:string)=>{
                 const open=()=>owner.#previewWorkspace.openReviewDiff(id,path,content,openSourcePath);
                 const editing=owner.#previeweditingSettings;
-                if(!owner.#nativePanelOwner.usesNativeLayout()&&editing.drafts.path&&editing.isEditDirty())void owner.#requestEditorClose(editing.drafts.path,open);
+                if(!owner.#nativePanelOwner.blocksLegacyLayout(owner.#workspaceSession.context)&&editing.drafts.path&&editing.isEditDirty())void owner.#requestEditorClose(editing.drafts.path,open);
                 else open();
             },
         };
         this.#nativeFileTools??=new NativeFileTools({element:this,
+            layoutOwner:this.#nativePanelOwner,
             get context(){return owner.#workspaceSession.context;},
             get enabled(){return reviewPorts.enabled;},
-            pinnedPaths:()=>owner.#previewWorkspace.pinnedPaths,
-            togglePin:path=>{owner.#previewWorkspace.togglePin(path);owner.#nativeFileTools?.refresh();},
-            openFile:path=>owner.#openExplicitFile(path),
             mountPreview:(container,path,current)=>owner.#mountNativeReader(container,path,current),
             hasRetainedDraft:()=>owner.#previeweditingSettings.isEditDirty(),
             showRetainedDraft:()=>owner.#showRetainedNativeDraft(),
         });
         this.#nativeFileTools.start();
+        this.#nativeTabTools??=new NativeTabTools({host:this,layoutOwner:this.#nativePanelOwner,
+            get context(){return reviewPorts.enabled?owner.#workspaceSession.context:undefined;},
+            savedBookmarks:()=>owner.#previewWorkspace.pinnedPaths,
+            openBookmark:(path,current)=>owner.#openExplicitFile(path,undefined,current),
+            announce:message=>owner.#announce(message),
+        });
+        this.#nativeTabTools.start();
         this.#changeReview??=new ChangeReviewController(reviewPorts);
         this.#changeReview.start();
         this.#nativeDiffHost??=new NativeDiffHost({element:this,
+            layoutOwner:this.#nativePanelOwner,
             get context(){return owner.#workspaceSession.context;},
             get enabled(){return reviewPorts.enabled;},
             hasTab:()=>owner.#previewWorkspace.previewTabs.some(tab=>tab.path===`native-diff://${owner.#workspaceSession.context?.threadId}`),
@@ -990,6 +999,7 @@ export class CodeCodexElement extends HTMLElement {
         });
         this.#nativeDiffHost.start();
         this.#nativeMiddlePages??=new NativeMiddlePages({element:this,
+            layoutOwner:this.#nativePanelOwner,
             get context(){return owner.#workspaceSession.context;},
             get enabled(){return reviewPorts.enabled;},
             openFile:path=>owner.#openNativeFileInEditor(path),
@@ -1008,15 +1018,15 @@ export class CodeCodexElement extends HTMLElement {
                 const context=owner.#workspaceSession.context;if(!context)return;
                 const editing=owner.#previeweditingSettings;
                 const open=()=>owner.#previewWorkspace.openCitations(ranges);
-                if(!owner.#nativePanelOwner.usesNativeLayout()&&editing.drafts.path&&editing.isEditDirty()&&ranges.some(c=>citationRelativePath(c.path,context.rootPath)!==editing.drafts.path))void owner.#requestEditorClose(editing.drafts.path,open);
+                if(!owner.#nativePanelOwner.blocksLegacyLayout(owner.#workspaceSession.context)&&editing.drafts.path&&editing.isEditDirty()&&ranges.some(c=>citationRelativePath(c.path,context.rootPath)!==editing.drafts.path))void owner.#requestEditorClose(editing.drafts.path,open);
                 else open();
             },
         });
         this.#citations.start();
         this.#chatFileLinks??=new ChatFileLinks({element:this,
             get context(){return owner.#workspaceSession.context;},get enabled(){return reviewPorts.enabled;},
-            keepNativeReferences:()=>hasNativeFileTabHost(owner,owner.#workspaceSession.context)&&!owner.#previeweditingSettings.isEditDirty()&&!owner.#previeweditingSettings.drafts.saving,
-            observeNativeFile:path=>{void owner.#completeNativeFileSelection(path).catch(error=>recordCaughtRuntimeError("#observeNativeFileSelection",error));},
+            keepNativeReferences:()=>owner.#nativePanelOwner.blocksLegacyLayout(owner.#workspaceSession.context)&&(!owner.#nativePanelOwner.owns(owner.#workspaceSession.context)||(!owner.#previeweditingSettings.isEditDirty()&&!owner.#previeweditingSettings.drafts.saving)),
+            observeNativeFile:path=>{if(!owner.#nativePanelOwner.owns(owner.#workspaceSession.context))return;void owner.#completeNativeFileSelection(path).catch(error=>recordCaughtRuntimeError("#observeNativeFileSelection",error));},
             openFile:path=>owner.#openExplicitFile(path),announce:message=>owner.#announce(message),
         });
         this.#chatFileLinks.start();
@@ -1341,6 +1351,7 @@ export class CodeCodexElement extends HTMLElement {
         this.#nativeDiffHost?.dispose();
         this.#nativeMiddlePages?.dispose();
         this.#nativeFileTools?.dispose();this.#nativeAuxiliaryView=undefined;
+        this.#nativeTabTools?.dispose();
         if (this.#customBackgroundClick)
             this.#shadow.removeEventListener('click', this.#customBackgroundClick, true);
         this.#customBackgroundClick = undefined;
@@ -1515,7 +1526,7 @@ export class CodeCodexElement extends HTMLElement {
         return bridge.request('explorer.login.startup.set', { enabled });
     }
     async disable(): Promise<void> {
-        if (this.#disableButton.disabled)
+        if (this.#dismissed)
             return;
         this.#fileactionsSettings.closeContextMenu(false);
         this.#closePreviewMarket(false);
@@ -1532,7 +1543,6 @@ export class CodeCodexElement extends HTMLElement {
         await this.#asciiTilesRuntime.disable();
         await this.#shallowOceanRuntime.disable();
         window.dispatchEvent(new Event('code-codex:custom-background-stop'));
-        this.#disableButton.disabled = true;
         this.#dismissed = true;
         this.#appearanceCoordinator.operation += 1;
         this.#appearanceCoordinator.transitionPending = false;
@@ -2229,7 +2239,6 @@ export class CodeCodexElement extends HTMLElement {
             for (const previewer of PREVIEWER_DEFINITIONS) {
                 this.#previewerButtons.get(previewer.id)?.addEventListener("click", () => this.#togglePreviewer(previewer));
             }
-            this.#disableButton.addEventListener("click", () => void this.disable());
             this.#fileFilterInput.addEventListener("input", () => this.#treeinteractionSettings.applyFileFilter(this.#fileFilterInput.value));
             this.#fileFilterInput.addEventListener("keydown", (event) => this.#treeinteractionSettings.onFileFilterKeyDown(event));
             this.#refreshButton.addEventListener("click", () => this.refresh());
@@ -3103,7 +3112,7 @@ export class CodeCodexElement extends HTMLElement {
 
     #showRetainedNativeDraft():void {
         const context=this.#workspaceSession.context,draft=this.#previeweditingSettings.drafts;
-        const selected=selectedNativeFileTab(this,context);
+        const selected=this.#nativePanelOwner.selectedFile(context);
         if(!context||!selected?.panel||!draft.path||!this.#previeweditingSettings.isEditDirty())return;
         const path=draft.path,text=draft.text;
         const pending={context,path:selected.path,view:{kind:'text' as const,path,name:path,text,
@@ -3113,9 +3122,9 @@ export class CodeCodexElement extends HTMLElement {
         finally{if(this.#nativeAuxiliaryView===pending)this.#nativeAuxiliaryView=undefined;}
     }
 
-    async #openNativeComparison(view:MainPreviewFileView,path:string):Promise<boolean> {
+    async #openNativeComparison(view:MainPreviewFileView,path:string,requestCurrent=()=>true):Promise<boolean> {
         const context=this.#workspaceSession.context;
-        if(!context||!await this.#openExplicitFile(path)||this.#workspaceSession.context!==context)return false;
+        if(!context||!requestCurrent()||!await this.#openExplicitFile(path,undefined,requestCurrent)||!requestCurrent()||this.#workspaceSession.context!==context)return false;
         const pending={context,path,view};this.#nativeAuxiliaryView=pending;
         try{return this.#nativeFileTools?.showPreview(path,'Recorded changes')??false;}
         finally{if(this.#nativeAuxiliaryView===pending)this.#nativeAuxiliaryView=undefined;}
@@ -3137,6 +3146,7 @@ export class CodeCodexElement extends HTMLElement {
         registerMainPreviewElement();
         const preview = document.createElement(MAIN_PREVIEW_TAG) as CodeCodexMainPreviewElement;
         preview.dataset.codeCodexOwned = "true";
+        preview.setLayoutOwner(this.#nativePanelOwner);
         this.#mirrorThemeToMainPreview(preview);
         preview.addEventListener("cle-main-preview-activate", this.#onMainPreviewActivate as EventListener);
         preview.addEventListener("cle-main-preview-close-all", this.#onMainPreviewCloseAll as EventListener);
@@ -3231,7 +3241,7 @@ export class CodeCodexElement extends HTMLElement {
         const open=()=>{
             if(link.kind==='citation')this.#previewWorkspace.openCitations(link.ranges);
             else{
-                if(this.#nativePanelOwner.usesNativeLayout()){
+                if(this.#nativePanelOwner.blocksLegacyLayout(this.#workspaceSession.context)){
                     this.#previewWorkspace.clearCitations();
                     void this.#openExplicitFile(link.path).then(accepted=>{
                         if(accepted&&link.fragment&&this.#workspaceSession.context===context)
@@ -3245,10 +3255,10 @@ export class CodeCodexElement extends HTMLElement {
         };
         const editing=this.#previeweditingSettings;
         const switches=link.kind==='file'?link.path!==editing.drafts.path:link.ranges.some(c=>citationRelativePath(c.path,context.rootPath)!==editing.drafts.path);
-        if(!this.#nativePanelOwner.usesNativeLayout()&&switches&&editing.drafts.path&&editing.isEditDirty())void this.#requestEditorClose(editing.drafts.path,open);else open();
+        if(!this.#nativePanelOwner.blocksLegacyLayout(this.#workspaceSession.context)&&switches&&editing.drafts.path&&editing.isEditDirty())void this.#requestEditorClose(editing.drafts.path,open);else open();
     };
     async #openNativeFileInEditor(path:string):Promise<boolean> {
-        if(this.#nativePanelOwner.usesNativeLayout())return this.#openExplicitFile(path);
+        if(this.#nativePanelOwner.blocksLegacyLayout(this.#workspaceSession.context))return this.#openExplicitFile(path);
         const context=this.#workspaceSession.context,generation=this.#workspaceSession.generation;
         if(!context)return false;
         const current=()=>this.#connected&&this.#workspaceSession.generation===generation&&
@@ -3274,19 +3284,23 @@ export class CodeCodexElement extends HTMLElement {
         const current=()=>requestCurrent()&&this.#connected&&this.#workspaceSession.context===context&&this.#workspaceSession.generation===generation;
         const editing=this.#previeweditingSettings;
         if(!requestCurrent())return false;
-        if(!this.#nativePanelOwner.usesNativeLayout())return this.#openNativeFileInEditor(path);
+        if(!this.#nativePanelOwner.blocksLegacyLayout(this.#workspaceSession.context))return this.#openNativeFileInEditor(path);
         if(!this.#nativePanelOwner.owns(context)){this.#announce('The native right panel is not available for this workspace yet. Your existing tabs and draft have been kept.');return false;}
-        while(this.#nativeFileSelectionPending&&current())await new Promise(resolve=>setTimeout(resolve,40));
-        if(!current()||this.#editorClosePending)return false;
-        let approved=false;
-        const approve=()=>{if(current())approved=true;};
-        if(editing.drafts.path&&(editing.isEditDirty()||editing.drafts.saving))
-            await this.#requestEditorClose(editing.drafts.path,approve,false,true);
-        else approve();
-        if(!approved||!current())return false;
-        return this.#completeNativeFileSelection(path,true,true,line,requestCurrent);
+        const operation=this.#nativePanelOwner.beginOperation(context,current);
+        if(!operation)return false;
+        try {
+            while(this.#nativeFileSelectionPending&&operation.valid())await new Promise(resolve=>setTimeout(resolve,40));
+            if(!operation.valid()||this.#editorClosePending)return false;
+            let approved=false;
+            const approve=()=>{if(operation.valid())approved=true;};
+            if(editing.drafts.path&&(editing.isEditDirty()||editing.drafts.saving))
+                await this.#requestEditorClose(editing.drafts.path,approve,false,true,operation.valid);
+            else approve();
+            if(!approved||!operation.valid())return false;
+            return await this.#completeNativeFileSelection(path,true,true,line,operation.valid);
+        } finally {operation.dispose();}
     }
-    readonly #nativePanelOwner=new NativePanelOwner(this);
+    readonly #nativePanelOwner=new NativePanelOwner(this,undefined,()=>this.#mainPreviewSurface);
     #nativeFileSelectionAttempt=0;
     #nativeFileSelectionPending=false;
     async #completeNativeFileSelection(path:string,select=false,discardApproved=false,line?:number,requestCurrent=()=>true):Promise<boolean> {
@@ -3327,9 +3341,11 @@ export class CodeCodexElement extends HTMLElement {
     }
     #requestTreePreview(row:FlatTreeRow):void {
         const node=row.node;
-        if(row.kind==='node'&&node?.kind==='file'&&!node.inaccessible&&node.change!=='deleted'&&
-            (this.#state==='ready'||this.#state==='empty')&&this.#workspaceSession.bridge?.available&&
-            this.#nativePanelOwner.usesNativeLayout()) {
+        // Validate the destination before any draft-discard prompt.
+        if(row.kind!=='node'||!node||node.kind!=='file'||node.inaccessible||node.change==='deleted'||
+            (this.#state!=='ready'&&this.#state!=='empty')||!this.#workspaceSession.context||
+            !this.#workspaceSession.bridge?.available||!this.#mainPreviewSurface?.isConnected)return;
+        if(this.#nativePanelOwner.blocksLegacyLayout(this.#workspaceSession.context)) {
             void this.#openExplicitFile(node.relativePath);return;
         }
         const editing=this.#previeweditingSettings;
@@ -3339,8 +3355,8 @@ export class CodeCodexElement extends HTMLElement {
         } else open();
     }
     #editorClosePending=false;
-    async #requestEditorClose(path?:string,switchAction?:()=>void,refreshing=false,retainDraftUntilSwitch=false):Promise<void> {
-        if(this.#editorClosePending)return;
+    async #requestEditorClose(path?:string,switchAction?:()=>void,refreshing=false,retainDraftUntilSwitch=false,requestCurrent=()=>true):Promise<void> {
+        if(this.#editorClosePending||!requestCurrent())return;
         const editing=this.#previeweditingSettings;
         if(editing.drafts.saving){this.#announce('Wait for the current save to finish');return;}
         const close=()=>{
@@ -3362,7 +3378,7 @@ export class CodeCodexElement extends HTMLElement {
         const previewSurface=this.#mainPreviewSurface;
         const editSession=editing.drafts.session;
         let released=false;
-        const current=()=>this.#connected&&!this.#dismissed&&this.#workspaceSession.generation===generation&&
+        const current=()=>requestCurrent()&&this.#connected&&!this.#dismissed&&this.#workspaceSession.generation===generation&&
             this.#workspaceSession.context===context&&this.#workspaceSession.bridge===bridge&&this.#mainPreview===preview&&
             targets.every(tab=>this.#previewWorkspace.tabStore.items.includes(tab))&&
             (!refreshing||(this.#activePreviewPath===path&&previewSurface?.isConnected===true&&
@@ -3420,7 +3436,7 @@ export class CodeCodexElement extends HTMLElement {
         if(tab?.view.kind!=='git-diff'||!tab.view.openSourcePath)return;
         const editing=this.#previeweditingSettings;
         const open=()=>this.#previewWorkspace.openDiffSource(tab.path);
-        if(!this.#nativePanelOwner.usesNativeLayout()&&editing.drafts.path&&editing.drafts.path!==tab.view.openSourcePath&&editing.isEditDirty())
+        if(!this.#nativePanelOwner.blocksLegacyLayout(this.#workspaceSession.context)&&editing.drafts.path&&editing.drafts.path!==tab.view.openSourcePath&&editing.isEditDirty())
             void this.#requestEditorClose(editing.drafts.path,open);
         else open();
     };

@@ -1,10 +1,11 @@
+import {fixtureLegacyLayoutSource} from './legacy-layout-fixture.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {resolve} from 'node:path';
 import {build,stop} from '../packages/explorer-ui/node_modules/esbuild/lib/main.js';
 import {launchFixture,delay} from './browser-fixture.mjs';
 const root=resolve(import.meta.dirname,'..'),ui=resolve(root,'packages/explorer-ui');
-const bundle=await build({bundle:true,write:false,format:'iife',target:['chrome120'],define:{__CODE_CODEX_VERSION__:'"0.5.40"',__CODE_CODEX_PLUGIN_CATALOG__:'[]'},stdin:{resolveDir:resolve(ui,'src'),loader:'ts',contents:`
+const bundle=await build({bundle:true,write:false,format:'iife',target:['chrome120'],define:{__CODE_CODEX_VERSION__:'"0.5.40"',__CODE_CODEX_PLUGIN_CATALOG__:'[]'},stdin:{resolveDir:resolve(ui,'src'),loader:'ts',contents:`${fixtureLegacyLayoutSource}
 import {registerMainPreviewElement,MAIN_PREVIEW_TAG} from './main-preview';
 import {PreviewWorkspaceController} from './features/workspace/preview-workspace';
 import {CitationController} from './features/workspace/citations';
@@ -14,7 +15,7 @@ import {textPositionAtOffset} from './features/preview/view-state';
 registerMainPreviewElement();Object.assign(window,{fixtureTag:MAIN_PREVIEW_TAG,PreviewWorkspaceController,CitationController,appendCitationToComposer,model,textPositionAtOffset});`}});
 const setup=`
 window.errors=[];addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
-window.viewer=document.createElement(fixtureTag);document.querySelector('main').append(viewer);window.q=s=>viewer.shadowRoot.querySelector(s);
+window.viewer=document.createElement(fixtureTag);viewer.setLayoutOwner(new FixtureLegacyLayoutOwner(viewer));document.querySelector('main').append(viewer);window.q=s=>viewer.shadowRoot.querySelector(s);
 window.notices=[];window.opens=[];window.files={'src/main.ts':'const first = 1;\\nconst chosen = 2;\\nconst last = 3;\\n','config.json':'{\\n  "value": 42\\n}\\n','notes.md':'# Title\\nA cited paragraph.\\n','settings.toml':'[app]\\nname = "fixture"\\n','app.log':'INFO start\\nWARN choose this\\n'};
 window.context={rootPath:'C:/Fixture',projectName:'Fixture',rootName:'Fixture',threadId:'fixture-thread',compatible:true};
 window.view=path=>({kind:'text',path,name:path.split('/').at(-1),text:files[path]??'',sizeBytes:new TextEncoder().encode(files[path]??'').length,truncated:false,editable:(files[path]?.length??0)<=512*1024,version:'a'.repeat(64),lineEnding:'lf'});
@@ -88,7 +89,7 @@ try{
  await check('Ambiguous composer leaves drafts untouched and reports unavailable',`document.querySelector('#composer').textContent===previous&&notices.at(-1).includes('unavailable')`);
  // The modern controller route must not allocate fallback tabs or swallow a
  // rejected native capability. Native tab/panel acceptance is tested separately.
- await ev(`window.nativeOpens=[];window.oldTabs=workspace.previewTabs.slice();host.nativePanelOwnsLayout=true;host.openNativeFile=async(path,line)=>{nativeOpens.push({path,line});return true;};workspace.openCitations([{path:'C:/Fixture/notes.md',startLine:3,endLine:3},{path:'C:/Fixture/config.json',startLine:2,endLine:2},{path:'C:/Fixture/notes.md',startLine:5,endLine:5}])`);
+ await ev(`window.nativeOpens=[];window.oldTabs=workspace.previewTabs.slice();host.blocksLegacyLayout=true;host.beginNativeOperation=()=>({valid:()=>true,dispose(){}});host.openNativeFile=async(path,line)=>{nativeOpens.push({path,line});return true;};workspace.openCitations([{path:'C:/Fixture/notes.md',startLine:3,endLine:3},{path:'C:/Fixture/config.json',startLine:2,endLine:2},{path:'C:/Fixture/notes.md',startLine:5,endLine:5}])`);
  await until(`nativeOpens.length===2`);
  await check('Modern citation groups open distinct native files and finish on the primary location',`nativeOpens[0].path==='config.json'&&nativeOpens[0].line===2&&nativeOpens[1].path==='notes.md'&&nativeOpens[1].line===3&&workspace.previewTabs.length===oldTabs.length&&workspace.previewTabs.every((t,i)=>t===oldTabs[i])`);
  await ev(`nativeOpens=[];host.openNativeFile=async(path,line)=>{nativeOpens.push({path,line});return false;};workspace.openCitations([{path:'C:/Fixture/notes.md',startLine:3,endLine:3},{path:'C:/Fixture/config.json',startLine:2,endLine:2}])`);await delay(30);

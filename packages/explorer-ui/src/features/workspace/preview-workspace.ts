@@ -42,8 +42,9 @@ export interface PreviewWorkspaceControllerPorts {
   readonly context: ExplorerContext | undefined;
   readonly bridge: WorkspaceBridge | undefined;
   readonly mainPreviewSurface: HTMLElement | undefined;
-  readonly nativePanelOwnsLayout?: boolean;
-  readonly openNativeComparison?: (view:MainPreviewFileView,path:string)=>Promise<boolean>;
+  readonly blocksLegacyLayout?: boolean;
+  readonly beginNativeOperation?: () => {valid():boolean;dispose():void}|undefined;
+  readonly openNativeComparison?: (view:MainPreviewFileView,path:string,requestCurrent?:()=>boolean)=>Promise<boolean>;
   readonly openNativeFile?: (path: string, line?: number, current?: () => boolean) => Promise<boolean>;
   readonly editingPath: string | null;
   readonly leaveEditing: (prompt: string) => boolean;
@@ -67,6 +68,7 @@ export class PreviewWorkspaceController {
  // Authority-object scope prevents another account/bootstrap from inheriting
  // relative paths or drafts. These maps are never written to disk/preferences.
  private readonly sessions=new WeakMap<object,Map<string,WorkspacePreviewSession>>();
+ private readonly queuedPreviewViews=new WeakMap<PreviewTab,{baseline:MainPreviewFileView;loading:MainPreviewFileView}>();
  private pendingViewport:MainPreviewViewport|undefined;
  private sessionSuspended=false;
 
@@ -109,8 +111,8 @@ export class PreviewWorkspaceController {
   session.chats.set(context.threadId,{tabs:this.previewTabs.flatMap((tab,index)=>isChatPreview(tab)?[{tab,index}]:[]),
    activePath:active&&isChatPreview(active)?active.path:null,viewport:active&&isChatPreview(active)?viewport:undefined});
   for(const tab of this.previewTabs){
-   if(tab.timer)clearTimeout(tab.timer);
-   tab.timer=undefined;tab.revision+=1;tab.modifiedDuringSave=false;
+   this.cancelPreviewTimer(tab);
+   tab.revision+=1;tab.modifiedDuringSave=false;
    // Reload saved files through the destination's authenticated bridge. Keep
    // only the draft's baseline (needed for conflict detection), not heavy media.
    if(!tab.path.includes('://')&&tab.path!==session.draft?.path){
@@ -142,6 +144,8 @@ export class PreviewWorkspaceController {
   this.pendingViewport=chat?.activePath?chat.viewport:session.viewport;
   if(this.pendingViewport?.path!==this.activePreviewPath)this.pendingViewport=undefined;
   this.syncMainPreview();
+  // Retained legacy state stays available for recovery without starting reader IO.
+  if(this.host.blocksLegacyLayout)return true;
   const active=tabs.find(tab=>tab.path===this.activePreviewPath);
   if(active?.dirty&&active.path!==session.draft?.path&&!active.path.includes('://'))this.schedulePreview(active,0);
   const draft=tabs.find(tab=>tab.path===session.draft?.path);
@@ -157,7 +161,7 @@ export class PreviewWorkspaceController {
   const relative=ranges.map(c=>({citation:c,path:citationRelativePath(c.path,root)}));
   if(relative.some(c=>!c.path))return;
   this.pendingNativeCitation?.abort();
-  if(this.host.nativePanelOwnsLayout) {
+  if(this.host.blocksLegacyLayout) {
     void this.openNativeCitations(relative.map(item=>({...item.citation,path:item.path!})));
     return;
   }
@@ -177,9 +181,11 @@ export class PreviewWorkspaceController {
  }
  private async openNativeCitations(ranges:readonly FileCitation[]):Promise<void> {
    const context=this.host.context,bridge=this.host.bridge,generation=this.host.generation;
-   if(!context||!bridge||!this.host.openNativeFile)return;
+   if(!context||!bridge?.available||!this.host.openNativeFile)return;
+   const operation=this.host.beginNativeOperation?.();
+   if(!operation){this.host.announce('The native right panel is not available for this citation yet.');return;}
    const controller=new AbortController();this.pendingNativeCitation=controller;
-   const current=()=>!controller.signal.aborted&&this.host.context===context&&this.host.bridge===bridge&&this.host.generation===generation;
+   const current=()=>!controller.signal.aborted&&operation.valid()&&bridge.available&&this.host.context===context&&this.host.bridge===bridge&&this.host.generation===generation;
    const first=ranges[0]!;
    try {
      // Native tabs retain their own buffers. Open distinct files, then finish at
@@ -192,30 +198,32 @@ export class PreviewWorkspaceController {
      }
      const surface=this.host.mainPreviewSurface;
      const button=surface&&existingNativeFileTab(surface,context,first.path);
-     if(current()&&button)await this.followNativeCitation(button,first,first.path,context,bridge);
+     if(current()&&button)await this.followNativeCitation(button,first,first.path,context,bridge,current,controller);
    } catch(error) {
      if(current()) {
        recordCaughtRuntimeError('openNativeCitations',error);
        this.host.announce('Codex could not open the cited file in its right panel. Your existing tabs and draft have been kept.');
      }
    } finally {
+     operation.dispose();
      controller.abort();if(this.pendingNativeCitation===controller)this.pendingNativeCitation=undefined;
    }
  }
- private async followNativeCitation(button:HTMLButtonElement,citation:FileCitation,path:string,context:ExplorerContext,bridge:WorkspaceBridge):Promise<void>{
+ private async followNativeCitation(button:HTMLButtonElement,citation:FileCitation,path:string,context:ExplorerContext,bridge:WorkspaceBridge,
+   requestCurrent=()=>true,controller=new AbortController()):Promise<void>{
    const surface=this.host.mainPreviewSurface!;
    const generation=this.host.generation,session=this.previewSessionRevision;
-   const controller=new AbortController();
    this.pendingNativeCitation=controller;
    const cancel=()=>controller.abort();
    const options={capture:true,signal:controller.signal};
    const doc=surface.ownerDocument;
-   const current=()=>!controller.signal.aborted && surface.isConnected &&
+   const current=()=>!controller.signal.aborted && requestCurrent() && surface.isConnected &&
      this.host.mainPreviewSurface===surface && this.host.context===context && this.host.bridge===bridge &&
      this.host.generation===generation && this.previewSessionRevision===session && !this.host.editingPath;
    doc.addEventListener('pointerdown',cancel,options);
    doc.addEventListener('keydown',cancel,options);
    try {
+     if(!current())return;
      if(!selectedNativeFile(surface,context,path))button.click();
      let sourceRequested=false, revealed=false;
      const until=Date.now()+1500;
@@ -254,7 +262,7 @@ export class PreviewWorkspaceController {
  }
  clearCitations():void {this.pendingNativeCitation?.abort();this.citations=undefined;this.syncMainPreview();}
  openNativeDiff():void {
-  if(this.host.nativePanelOwnsLayout)return;
+  if(this.host.blocksLegacyLayout)return;
   const threadId=this.host.context?.threadId,preview=this.host.ensureMainPreview();if(!threadId||!preview)return;
   const path=`native-diff://${threadId}`;
   if(!this.previewTabs.some(tab=>tab.path===path)){
@@ -276,7 +284,7 @@ export class PreviewWorkspaceController {
     this.openPreviewPath(view.openSourcePath,view.openSourcePath.split(/[\\/]/).at(-1)??view.openSourcePath);
   }
   openReviewDiff(recordId:string,path:string,content:string,openSourcePath?:string):void {
-    if(this.host.nativePanelOwnsLayout){
+    if(this.host.blocksLegacyLayout){
       if(openSourcePath)void this.host.openNativeComparison?.({kind:'git-diff',path:`review-diff://${recordId}/${path}`,
         name:path,sourcePath:path,openSourcePath,content,truncated:false,shortHash:'Recorded response'},openSourcePath);
       return;
@@ -293,17 +301,23 @@ export class PreviewWorkspaceController {
     this.activePreviewPath=tabPath;this.syncMainPreview();preview.showEditor?.();this.host.renderVisible();
   }
   async openGitDiff(hash: string,path: string): Promise<void> {
-    if(this.host.nativePanelOwnsLayout){
+    if(this.host.blocksLegacyLayout){
       const bridge=this.host.bridge,context=this.host.context,generation=this.host.generation;
       if(!bridge?.available||!context)return;
+      const operation=this.host.beginNativeOperation?.();
+      if(!operation){this.host.announce('The native right panel is not available for Git history yet.');return;}
+      const current=()=>operation.valid()&&bridge.available&&this.host.bridge===bridge&&this.host.context===context&&this.host.generation===generation;
       try{
-        const result=normalizeGitDiff(await bridge.request<unknown>('explorer.git.diff',{hash,path}));
-        if(this.host.bridge!==bridge||this.host.context!==context||this.host.generation!==generation)return;
+        if(!current())return;
+        const raw=await bridge.request<unknown>('explorer.git.diff',{hash,path});
+        if(!current())return;
+        const result=normalizeGitDiff(raw);
         const accepted=await this.host.openNativeComparison?.({kind:'git-diff',path:`git-diff://${hash}/${path}`,
           name:path,sourcePath:result.path||path,openSourcePath:result.path||path,
-          content:result.content,truncated:result.truncated,shortHash:hash.slice(0,7)},result.path||path);
-        if(!accepted)this.host.announce('Recorded changes could not attach to a native file tab. Existing tabs and drafts have been kept.');
-      }catch(error){if(this.host.context===context)this.host.announce(gitHistoryError(error));}
+          content:result.content,truncated:result.truncated,shortHash:hash.slice(0,7)},result.path||path,current);
+        if(!accepted&&current())this.host.announce('Recorded changes could not attach to a native file tab. Existing tabs and drafts have been kept.');
+      }catch(error){if(current())this.host.announce(gitHistoryError(error));}
+      finally{operation.dispose();}
       return;
     }
     const normalizedPath=path.replaceAll("\\","/");
@@ -379,7 +393,7 @@ export class PreviewWorkspaceController {
   }
   get pinnedPaths(): string[] { return this.pins.get(this.host.context?.rootPath ?? ''); }
   togglePin(path: string): void {
-    if (!this.host.nativePanelOwnsLayout&&!this.previewTabs.some(tab => tab.path === path)) return;
+    if (!this.host.blocksLegacyLayout&&!this.previewTabs.some(tab => tab.path === path)) return;
     if (!this.pins.toggle(this.host.context?.rootPath ?? '', path)) {
       this.host.announce('Could not save this pin. Pins require a local project and allow up to 32 files.'); return;
     }
@@ -398,7 +412,7 @@ export class PreviewWorkspaceController {
     // Native tabs keep their own selection and session. Project bookmarks remain
     // available in the native tools menu without opening a second pane or
     // stealing focus from an already selected browser/file tab.
-    if(this.host.nativePanelOwnsLayout){this.restoredProject=projectPinKey(root);return;}
+    if(this.host.blocksLegacyLayout){this.restoredProject=projectPinKey(root);return;}
     const paths = this.pins.get(root), active = this.activePreviewPath;
     if (paths.length && !this.host.ensureMainPreview()) return;
     this.restoredProject = projectPinKey(root);
@@ -443,7 +457,7 @@ openPreviewPath(relativePath: string, name: string, reveal=true): void {
             !this.host.mainPreviewSurface?.isConnected) {
             return;
         }
-        if(reveal && this.host.nativePanelOwnsLayout) {
+        if(reveal && this.host.blocksLegacyLayout) {
             void this.host.openNativeFile?.(relativePath);
             return;
         }
@@ -482,12 +496,18 @@ openPreviewPath(relativePath: string, name: string, reveal=true): void {
         this.host.announce(`${tab.name} opened in the main view`);
     }
 schedulePreview(tab: PreviewTab, delay = PREVIEW_SELECTION_DELAY_MS): void {
-        if (tab.timer)
-            clearTimeout(tab.timer);
-        tab.timer = undefined;
+        const cancelled = this.cancelPreviewTimer(tab, true);
+        if (this.host.blocksLegacyLayout) {
+            if (cancelled) tab.revision += 1;
+            tab.dirty = true;
+            this.syncMainPreview();
+            return;
+        }
         tab.dirty = false;
         const revision = ++tab.revision;
-        tab.view = { kind: "loading", path: tab.path, name: tab.name };
+        const baseline = tab.view;
+        const loading = { kind: 'loading', path: tab.path, name: tab.name } as const;
+        tab.view = loading;
         const generation = this.host.generation;
         const sessionRevision = this.previewSessionRevision;
         const instanceId = tab.instanceId;
@@ -497,10 +517,30 @@ schedulePreview(tab: PreviewTab, delay = PREVIEW_SELECTION_DELAY_MS): void {
         this.syncMainPreview();
         if (!bridge?.available || !context || !mainPreview?.isConnected)
             return;
+        this.queuedPreviewViews.set(tab, {baseline, loading});
         tab.timer = setTimeout(() => {
             tab.timer = undefined;
+            this.queuedPreviewViews.delete(tab);
+            if (tab.revision !== revision || !this.previewTabs.includes(tab)) return;
+            if (this.host.blocksLegacyLayout) {
+                if (tab.view === loading) {
+                    tab.view = baseline;
+                    tab.dirty = true;
+                    this.syncMainPreview();
+                }
+                return;
+            }
             void this.host.requestPreview(tab, bridge, context, mainPreview, generation, sessionRevision, instanceId, revision);
         }, delay);
+    }
+private cancelPreviewTimer(tab: PreviewTab, restoreBaseline = false): boolean {
+        if (tab.timer === undefined) return false;
+        clearTimeout(tab.timer);
+        tab.timer = undefined;
+        const queued = this.queuedPreviewViews.get(tab);
+        this.queuedPreviewViews.delete(tab);
+        if (restoreBaseline && queued && tab.view === queued.loading) tab.view = queued.baseline;
+        return true;
     }
 previewView(tab: Pick<PreviewTab,'path'|'name'>, preview: NormalizedPreview): MainPreviewFileView {
         if (preview.kind === "unsupported") {
@@ -559,16 +599,17 @@ markPreviewModified(path: string): void {
         const tab = this.previewTabs.find((candidate) => candidate.path === path);
         if (!tab)
             return;
+        const blocked = this.host.blocksLegacyLayout === true;
         if (this.host.editSaving && this.host.editingPath === path) {
+            if (blocked && this.cancelPreviewTimer(tab, true)) tab.revision += 1;
             tab.modifiedDuringSave = true;
             tab.dirty = true;
             return;
         }
-        if (tab.timer)
-            clearTimeout(tab.timer);
-        tab.timer = undefined;
+        this.cancelPreviewTimer(tab, blocked);
         tab.revision += 1;
         tab.dirty = true;
+        if (blocked) return;
         if (this.host.editingPath === path) {
             this.host.reconcileEditingModification(tab);
             return;
@@ -603,15 +644,13 @@ closePreviewTab(path: string, announce = true): void {
         else {
             this.syncMainPreview();
         }
-        // Keep the empty shell mounted so the native header E remains discoverable.
+        if (this.previewTabs.length === 0) this.host.mainPreview?.hideEditor?.();
         this.host.renderVisible();
         if (announce)
             this.host.announce(`${closed.name} closed`);
     }
 disposePreviewTab(tab: PreviewTab): void {
-        if (tab.timer)
-            clearTimeout(tab.timer);
-        tab.timer = undefined;
+        this.cancelPreviewTimer(tab);
         tab.revision += 1;
         tab.dirty = false;
         tab.modifiedDuringSave = false;
@@ -633,7 +672,8 @@ closeAllPreviewTabs(): boolean {
         const active=this.previewTabs.find(tab=>tab.path===this.activePreviewPath);
         if(active&&(active.dirty||active.view.kind==='error'))this.schedulePreview(active);
         else this.syncMainPreview();
-        this.host.mainPreview?.showEditor?.();this.host.renderVisible();
+        if (this.previewTabs.length === 0) this.host.mainPreview?.hideEditor?.();
+        this.host.renderVisible();
         this.host.announce('Unpinned tabs closed; pinned tabs kept open');return true;
     }
 purgePreviewTabs(renderRows = true): void {
@@ -689,9 +729,7 @@ releaseInactiveMediaPreviews(): void {
                 continue;
             if (tab.dirty && tab.view.kind === "loading" && tab.timer === undefined)
                 continue;
-            if (tab.timer)
-                clearTimeout(tab.timer);
-            tab.timer = undefined;
+            this.cancelPreviewTimer(tab);
             tab.revision += 1;
             tab.dirty = true;
             tab.view = { kind: "loading", path: tab.path, name: tab.name };

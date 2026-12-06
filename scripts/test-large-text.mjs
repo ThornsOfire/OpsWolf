@@ -3,17 +3,19 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { build, stop } from '../packages/explorer-ui/node_modules/esbuild/lib/main.js';
 import { launchFixture, delay } from './browser-fixture.mjs';
+import {fixtureLegacyLayoutSource} from './legacy-layout-fixture.mjs';
 const ui=resolve(import.meta.dirname,'../packages/explorer-ui');
 const bundle=await build({bundle:true,write:false,format:'iife',target:['chrome120'],
  define:{__CODE_CODEX_VERSION__:'"0.5.40"',__CODE_CODEX_PLUGIN_CATALOG__:'[]'},
- stdin:{contents:`import {registerMainPreviewElement,MAIN_PREVIEW_TAG} from './main-preview';
+ stdin:{contents:`${fixtureLegacyLayoutSource}
+import {registerMainPreviewElement,MAIN_PREVIEW_TAG} from './main-preview';
  import {ExplorerBridgeError} from './bridge';
  import {PreviewRequestsController} from './features/workspace/preview-requests';
  import {normalizePreview,normalizeTextTransfer} from './features/preview/responses';
  import {indexTextRows} from './features/preview/large-text-reader';
  registerMainPreviewElement();Object.assign(window,{fixtureTag:MAIN_PREVIEW_TAG,ExplorerBridgeError,PreviewRequestsController,normalizePreview,normalizeTextTransfer,indexTextRows});`,resolveDir:resolve(ui,'src'),loader:'ts'}});
 const html=`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%}#host{position:fixed;inset:0}</style><section id="host"></section><script>window.errors=[];addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));window.__CODE_CODEX_BOOTSTRAP__={codexVersion:'26.1023.6123.0'};</script><script src="/core.js"></script><script>
-window.viewer=document.createElement(fixtureTag);document.querySelector('#host').append(viewer);
+window.viewer=document.createElement(fixtureTag);viewer.setLayoutOwner(new FixtureLegacyLayoutOwner(viewer));document.querySelector('#host').append(viewer);
 window.show=text=>viewer.setState({activePath:'large.md',tabs:[{kind:'text',path:'large.md',name:'large.md',text,sizeBytes:new TextEncoder().encode(text).length,truncated:false,editable:false,version:'a'.repeat(64),lineEnding:'lf'}],enabledPreviewers:['code-codex.markdown-preview']});
 window.q=s=>viewer.shadowRoot.querySelector(s);
 window.loadTest=async(mode)=>{

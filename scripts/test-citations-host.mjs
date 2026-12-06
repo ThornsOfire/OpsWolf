@@ -1,3 +1,5 @@
+import {build,stop} from '../packages/explorer-ui/node_modules/esbuild/lib/main.js';
+import {legacyLayoutFixturePlugin} from './legacy-layout-fixture.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -5,11 +7,23 @@ import {createServer} from 'node:http';
 import {launchFixture,delay} from './browser-fixture.mjs';
 import {installedBackgroundFixture} from './background-package-fixture.mjs';
 const root=resolve(import.meta.dirname,'..');
-const applicationPath=process.argv[2]?resolve(process.argv[2]):resolve(root,'packages/explorer-ui/dist/explorer.js');
+const fixtureCatalog=JSON.parse(readFileSync(resolve(root,'packages/explorer-ui/dist/plugins/catalog.json'),'utf8'));
+// Isolated retained-reader/transaction coverage; not native layout acceptance.
+const applicationPath=process.argv[2]?resolve(process.argv[2]):undefined;
+const application=applicationPath?readFileSync(applicationPath):(await build({
+ entryPoints:[resolve(root,'packages/explorer-ui/src/index.ts')],bundle:true,write:false,format:'iife',target:'chrome120',
+ plugins:[legacyLayoutFixturePlugin(root,[{rootPath:'C:/Fixture',threadId:'thread_fixture_001'}])],
+ loader:{'.png':'dataurl','.webp':'dataurl'},
+ define:{__CODE_CODEX_VERSION__:'"fixture"',__CODE_CODEX_PLUGIN_CATALOG__:JSON.stringify(fixtureCatalog),__CODE_CODEX_STARTUP_EXAMPLES__:'[]',
+ __CODE_CODEX_PIXEL_SCULPT_IMAGE__:'""',__CODE_CODEX_STARTUP_TRANSITION_CSS__:'""',__CODE_CODEX_PPT_WORKER_SOURCE__:'""',
+ __CODE_CODEX_PPT_WASM_BASE64__:'""',__CODE_CODEX_PPT_VIEWER_STYLES__:'""'}
+})).outputFiles[0].contents;
+stop();
+
 const pluginCatalog=JSON.parse(readFileSync(resolve(root,'packages/explorer-ui/dist/plugins/catalog.json'),'utf8'));
 const markdownPackage=pluginCatalog.find(p=>p.id==='markdown-preview');
 const markdownPlugin=readFileSync(resolve(root,'packages/explorer-ui/dist/plugins/file-preview/markdown-preview',markdownPackage.relativePath||markdownPackage.asset),'utf8');
-const html=`<!doctype html><html data-theme="dark"><meta charset="utf-8"><link rel="modulepreload" href="/app-initial-fixture.js"><style>
+const html=`<!doctype html><html data-theme="dark" data-opswolf-test-legacy-layout><meta charset="utf-8"><link rel="modulepreload" href="/app-initial-fixture.js"><style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;font:13px system-ui}body{display:flex}nav{width:50px;flex:none}[data-app-shell-workspace-row]{display:flex;flex:1;min-width:0}aside{width:200px;flex:none}._Workspace_new{display:contents}._MainContentClip_new{display:flex;flex:1;min-width:0}main{position:relative;flex:1;min-width:0;display:flex;flex-direction:column}header{position:fixed;top:0;left:250px;right:0;height:52px;pointer-events:none}._WorkspaceContent_new{flex:1;padding-top:52px;display:flex;min-height:0}[data-app-shell-workspace-layout]{flex:1;display:flex;flex-direction:column}article{flex:1}[data-thread-scroll-footer]{padding:16px;position:relative}textarea{width:90%;height:80px}
 </style><body><nav data-app-navigation-rail="true"><button data-sidebar-destination="builtin:home" aria-current="page">Home</button></nav><button hidden data-app-shell-sidebar-trigger></button><div data-app-shell-workspace-row="true"><aside class="app-shell-left-panel"><button data-app-action-sidebar-thread-active="true" data-app-action-sidebar-thread-host-id="local" data-app-action-sidebar-thread-kind="local" data-app-action-sidebar-thread-id="local:thread_fixture_001">Fixture</button></aside><div data-app-shell-active-page="true" class="contents"><div class="_Workspace_new" data-app-shell-page-surface="true"><header data-app-shell-titlebar="true"><span data-app-shell-titlebar-content>Citation host</span></header><div class="_MainContentClip_new"><main data-app-shell-main-surface="default"><div class="_WorkspaceContent_new"><div data-app-shell-workspace-layout="split"><article data-response-annotation-conversation="thread_fixture_001"></article><div data-thread-scroll-footer data-codex-composer-root><div data-above-composer-conversation-id="thread_fixture_001"><textarea id="composer">Keep this draft</textarea></div></div></div></div></main></div></div></div></div><script>
 window.errors=[];addEventListener('error',e=>errors.push(e.message));addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
@@ -26,7 +40,7 @@ if(method==='explorer.plugins.load'&&params.id==='markdown-preview'){(0,eval)(aw
 if(method==='explorer.preview.save'){saved.push(params);if(failSave)throw {code:'CONFLICT',message:'Fixture version conflict'};files[params.relativePath]=atob(params.contentBase64);return preview(params.relativePath);}return {};}};
 window.url=ranges=>'codex://code-codex/cite?data='+encodeURIComponent(JSON.stringify({v:1,ranges}));window.follow=ranges=>{const a=document.createElement('a');a.href=url(ranges);document.querySelector('article').append(a);a.click();a.remove();};
 </script><script>${installedBackgroundFixture(root)}</script><script src="/explorer.js"></script></body></html>`;
-const server=createServer((req,res)=>{res.setHeader('Content-Type',req.url.endsWith('.js')?'text/javascript':'text/html');res.end(req.url==='/explorer.js'?readFileSync(applicationPath):req.url==='/markdown.js'?markdownPlugin:req.url==='/app-initial-fixture.js'?`export const adapter={appActions:{runInPrimaryWindow:async()=>({mode:'dark'})},clientCoordination:{invalidateQueryCache:async()=>({})}};`:html);});
+const server=createServer((req,res)=>{res.setHeader('Content-Type',req.url.endsWith('.js')?'text/javascript':'text/html');res.end(req.url==='/explorer.js'?application:req.url==='/markdown.js'?markdownPlugin:req.url==='/app-initial-fixture.js'?`export const adapter={appActions:{runInPrimaryWindow:async()=>({mode:'dark'})},clientCoordination:{invalidateQueryCache:async()=>({})}};`:html);});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await launchFixture(`http://127.0.0.1:${server.address().port}`),ev=e=>browser.evaluate(e),checks=[];
 async function until(expr){for(let i=0;i<150;i++){if(await ev(expr))return;await delay(40);}throw Error('Not ready: '+expr);}
 async function check(name,expr){assert.equal(await ev(`Boolean(${expr})`),true,name);checks.push(name);console.log('PASS '+name);}

@@ -2,7 +2,7 @@
 
 This documents the current editor migration source and its retained legacy implementation. It supplements the repository's [maintenance architecture](../architecture.md), which also covers the inherited plugin suite and installer.
 
-The ownership migration is implemented through alpha.30; see [current status](migration-status.md) for acceptance limits and backlog. Legacy modules below remain intentional compatibility/recovery paths, not evidence that modern Codex should host a second editor. The scrolling/close-all legacy tab UI is not the native tab strip.
+The ownership migration and native editor workflow are implemented through alpha.34; see [current status](migration-status.md) for acceptance limits and backlog. The working source now shares one composition-owned NativePanelOwner across routing, rendering and native adapters. A validated main surface keeps drawer placement associated with its workspace; remembered modern evidence can veto legacy admission but cannot authorize native actions. No affirmative production legacy signature is established, so unknown layouts block standalone admission. Retained legacy modules support isolated regression coverage and recovery; they are not evidence that modern Codex should host a second editor. The scrolling/close-all legacy tab UI is not the native tab strip.
 
 ## Component ownership
 
@@ -37,9 +37,11 @@ Abbreviated sibling names in a cell resolve beside the preceding full source pat
 
 ## Modern native ownership
 
-Codex owns the split, original tabs, native buffers and saves. `NativePanelOwner` qualifies the current workspace and waits for an accepted original right tab/panel; an action response alone cannot release a draft. `NativeFileTools` inserts one owned flex child inside a qualified file panel, ahead of its flexible native body. It preserves native nodes and inline styles, fails closed on unknown geometry, and disposes its own listeners/readers on identity change. Its qualified source viewer also receives one removable Rain stylesheet inside the open shadow root. The sheet changes only observed plain backings, is gated by the existing Rain canvas and tools row, and is removed on viewer replacement or lost ownership; native buffers, theme variables and edit highlights stay native. No E control or modern legacy-pane reservation remains.
+Codex owns the split, original tabs, native buffers and saves. `NativePanelOwner` qualifies the current workspace and waits for an accepted original right tab/panel; an action response alone cannot release a draft. `NativeFileTools` inserts one owned flex child inside a qualified file panel, ahead of its flexible native body. It preserves native nodes and inline styles, fails closed on unknown geometry, and disposes its own listeners/readers on identity change. Source alone shows the save and observed wrap status bar. File mode and save helpers qualify the original native action or editable field and report observed mode acceptance or save dispatch. The qualified file surface persists across modes. Its native source viewer receives one removable Rain stylesheet inside the open shadow root. The sheet changes only observed plain backings, is gated by the existing Rain canvas and tools row, and is removed on viewer replacement or lost ownership; native buffers, theme variables and edit highlights stay native. No E control or modern legacy-pane reservation remains.
 
-The application mounts saved-file readers through `setEmbeddedPreview`, which excludes editor state and write actions. It uses authenticated preview requests with captured bridge/context/generation checks, including link and citation event boundaries. Project pins remain bookmarks. Historical patches and retained drafts are labelled read-only views; neither is presented as a native unsaved buffer. Modern Changes keeps native layout; recorded response patches expand inline.
+`NativeTabTools` leases horizontal overflow on the qualified original strip and reveals the active or focused tab along the horizontal axis. Explicit Close all forwarding requires the original action in a uniquely associated native menu. Codex owns the menu, confirmation, pin eligibility and file closes. Saved bookmarks reuse the previous OpsWolf path list and open only on request through the qualified file route.
+
+The application mounts auxiliary readers through `setEmbeddedPreview`, which excludes editor state and write actions. It uses authenticated preview requests with captured bridge/context/generation checks, including link and citation event boundaries. Historical patches and retained drafts are labelled read-only views; neither is presented as a native unsaved buffer. Modern Changes keeps native layout; recorded response patches expand inline.
 
 ## Retained legacy geometry
 
@@ -148,10 +150,10 @@ External actions show the actual destination in a modal before using the host's 
 | State | Location/lifetime |
 | --- | --- |
 | Pane width and docked/fullscreen preference | Local renderer storage, `code-codex:editor-pane:v1` |
-| Word-wrap preference | Local renderer storage, `code-codex:word-wrap:v1` |
+| OpsWolf word-wrap preference | Local renderer storage, `code-codex:word-wrap:v1` |
 | Remembered preview-link choices | Local renderer storage, `code-codex:link-permissions:v1`; explicit origin/protocol choices, until revoked/reset |
-| Project pins and ordering | Local renderer storage, `code-codex:pinned-files:v1`; relative paths keyed by normalized root |
-| Open unpinned tabs and current draft | In memory in the running editor session |
+| Saved OpsWolf bookmarks and legacy pin ordering | Local renderer storage, `code-codex:pinned-files:v1`; relative paths keyed by normalized root |
+| Open unpinned legacy tabs and retained OpsWolf draft | In memory in the running editor session |
 | Detached dirty draft handoff | In memory, 10-second TTL with matching chat/bootstrap identity |
 | Native review cache and expansion state | In memory; bounded reviews and readers disposed with the feature |
 | Pending citation group and active highlights | In memory; queue cleared on chat/project change or disposal; active ranges clear with tabs/context |
@@ -166,7 +168,7 @@ The removed snapshot tracker's old retention settings are not current feature po
 
 ## Compatibility and scope
 
-On the Codex 26.1117 layout, startup and inline explorer placement recognize the default main inside a marked page surface. Its direct holder must belong to the marked workspace beside a single preceding rail. Earlier clip-based layouts keep their existing checks. The layout fixture suite checks both interpretations against the native predicate and the explorer adapter.
+On the Codex 26.1117 layout, startup and inline explorer placement recognize the default main inside a marked page surface. Its direct holder must belong to the marked workspace beside a single preceding rail. Earlier clip-based layouts keep their existing checks. The layout fixtures check both interpretations. When Home is a navigation popover rather than a current destination, the injector also requires a visible composer owned by the unique main and agreeing frame annotations. Native identity and semantic visibility changes can remount that workspace without sidebar interaction.
 
 The main titlebar can span the inline explorer even when the conversation body starts beside it. The renderer measures that overlap from the conversation edge and insets the title contents. With Code Rain active, the frame, page fill and decorative workspace backing let the underlying animation show through. Run `node scripts/test-page-shell-panels.mjs` after building the renderer to check both behaviors in a synthetic chat.
 

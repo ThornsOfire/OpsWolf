@@ -1,25 +1,28 @@
 # Current limitations and pending work
 
-Updated November 25, 2026. Local development build: **OpsWolf 0.1.0-alpha.30**, upstream **0.6.0**. The native-panel ownership migration is implemented; workflow polish and broader native acceptance remain unfinished. Deferred regression checks now pass: 73 freshly executed gates plus two matching build gates reused. These are local results, not a new public release or complete native compatibility certification. [Migration status and evidence limits](migration-status.md).
+Updated December 6, 2026. **OpsWolf 0.1.0-alpha.34** is active locally. The owner accepted the current local build for publication after observing tree opening and tab behavior. Detailed live checks, hosted CI and the portable artifact remain pending. See [migration status and evidence limits](migration-status.md).
 
 ## Current migration gaps
 
 | Area | Current status |
 | --- | --- |
-| Save and Preview/Edit | Native buffers/saves belong to Codex. Clear visible controls and confirmed save/reopen behavior remain pending; tab-switch persistence is not proof of a disk save. |
-| Native tab overflow and closing | Scrolling, open-tabs navigation and Close all/others/right equivalents are planned with dirty-state protection. |
-| Project Pins | File tools have bookmarks, but native New Tab → Files lacks the Pins bar. Full integration remains pending. |
-| Saved file preview | Auxiliary read-only disk view; may differ from unsaved native text. Reassess once native controls are clearer. |
+| Native modes and saving | Qualified dual-mode headers show the original Source/Preview action. The editable Source toolbar shows native autosave status and offers **Save now**. Confirm persistence by checking saved bytes and reopening. That round trip and failure/conflict checks remain pending on alpha.34. |
+| First-open file controls | File controls were initially absent with a `.cmd` tab selected while the tree showed loading. They were visible later on a Markdown Source tab after loading had cleared. A same-file observation is still needed to distinguish attachment timing from format or context. |
+| Native Source wrap | The Source toolbar reports observed native wrap state. A supported control for changing native Source wrap has yet to be verified. Native Changes keeps its own setting. |
+| Native tab closing | **Close all** delegates to Codex where the original menu is recognized. Codex handles pins, confirmation and save prompts. Other layouts retain native controls. Live mixed, pinned and dirty-tab bulk-close checks remain pending. |
+| Native pins and saved bookmarks | Use **Pin to sidebar** in Codex's tab context menu. **Saved bookmarks** opens older OpsWolf paths on request. New Tab → Files has no OpsWolf bookmark list. |
+| Read-only auxiliary views | Alpha.34 keeps the bounded reader for historical comparisons and retained draft recovery. Everyday file Preview uses Codex's own view where supported. |
 | BUG-034: Rain transparency | Owner accepts supported file opacity in alpha.30. New Tab and Changes remain opaque; other themes are deferred. |
 | BUG-036: tree/sidebar ownership | Alpha.27 owner check confirms sidebar toggling no longer loses reservation. Broader browser/toolbar/layout coverage remains bounded. |
 | BUG-017: retained appearance owner | Alpha.28 recovery and modern service discovery enabled Rain again in owner testing. Disable an active background before enabling another. Exact previous native preference restoration and all race combinations remain unverified. |
+| BUG-038: intermittent standalone pane | Working source shares native ownership across drawer/routing/rendering and blocks unknown standalone admission. The original live trigger and full current-build acceptance remain unverified; see the [stabilization plan](native-pane-ownership-plan.md). |
 | Cleanup | Retained legacy code/tests require caller and behavior review before removal. The documentation pass does not certify all obsolete paths removed. |
 
 ## Earlier reports and retained limits
 
 The following entries retain earlier evidence. Their version-specific results do not replace the current migration status. Mixed line-ending/edit-size restrictions below belong to the OpsWolf reader/legacy editor, not a universal contract for Codex's editor.
 
-Mixed CRLF/LF text remains read-only under the existing native save policy. Normalize line endings consistently and reopen to edit; the warning does not bypass that protection. Editing above 512 KiB and unverified versions retain their existing restrictions.
+Mixed CRLF/LF text remains read-only under the OpsWolf reader and legacy editor policy. Normalize line endings consistently and reopen to edit; the warning does not bypass that protection. Editing above 512 KiB and unverified versions retain their existing restrictions.
 
 | Item | Observed behavior / status |
 | --- | --- |

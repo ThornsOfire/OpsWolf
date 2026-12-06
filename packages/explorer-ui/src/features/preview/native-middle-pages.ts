@@ -1,9 +1,11 @@
+import { NativePanelOwner } from './native-panel-owner';
 import type { ExplorerContext } from '../../contracts/bridge';
 import { annotationConsensusThreadId } from '../../adapters/codex-26.715';
 import { citationRelativePath } from './citation-model';
 
 export interface NativeMiddlePagesPorts {
   readonly element: HTMLElement;
+  readonly layoutOwner?: NativePanelOwner;
   readonly context: ExplorerContext | undefined;
   readonly enabled: boolean;
   readonly openFile: (path: string) => Promise<boolean>;
@@ -45,7 +47,10 @@ export class NativeMiddlePages {
   private readonly originals = new Map<HTMLElement, Map<string, string | null>>();
   private readonly headerVariables = new Map<HTMLElement, Map<string, [string, string]>>();
   private readonly geometryObserved = new Set<Element>();
-  constructor(private readonly ports: NativeMiddlePagesPorts) {}
+  private readonly layoutOwner: NativePanelOwner;
+  constructor(private readonly ports: NativeMiddlePagesPorts) {
+    this.layoutOwner = ports.layoutOwner ?? new NativePanelOwner(ports.element);
+  }
 
   start(): void {
     if (this.started) return;
@@ -288,8 +293,7 @@ export class NativeMiddlePages {
     this.schedule();
   }
   private nativeOwnsLayout(): boolean {
-    return !!this.ports.element.closest('[data-app-shell-shared-local-frame]') ||
-      !!this.scope?.closest('[data-app-shell-shared-local-frame]');
+    return this.layoutOwner.blocksLegacyLayout(this.ports.context);
   }
   private valid(): boolean {
     return this.started && this.ports.enabled && !this.nativeOwnsLayout() && !!this.scope?.isConnected &&

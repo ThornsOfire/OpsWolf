@@ -4,6 +4,7 @@ import {createServer} from 'node:http';
 import {resolve} from 'node:path';
 import {build,stop} from '../packages/explorer-ui/node_modules/esbuild/lib/main.js';
 import {launchFixture} from './browser-fixture.mjs';
+import {fixtureLegacyLayoutSource} from './legacy-layout-fixture.mjs';
 
 // Caller-level companion to test-resize-performance.mjs. The real registered
 // editor handles every event; no resizer policy or hypothetical scheduler is copied.
@@ -17,6 +18,7 @@ const sourceHashes=Object.fromEntries(sourcePaths.map(path=>[path,createHash('sh
 const bundle=await build({bundle:true,write:false,format:'iife',target:['chrome120'],
   define:{__CODE_CODEX_VERSION__:'"0.5.40"',__CODE_CODEX_PLUGIN_CATALOG__:'[]'},
   stdin:{resolveDir:resolve(root,'packages/explorer-ui/src'),loader:'ts',contents:`
+    ${fixtureLegacyLayoutSource}
     import {registerMainPreviewElement,MAIN_PREVIEW_TAG} from './main-preview';
     import {EditorPaneLayout} from './features/preview/editor-pane';
     import {NativeBrowserGeometry} from './features/preview/native-browser-geometry';
@@ -49,7 +51,7 @@ window.requestAnimationFrame=callback=>{inc('framesScheduled');return originalRA
 window.frames=async n=>{for(let i=0;i<n;i++)await new Promise(originalRAF)};
 window.begin=()=>{metrics={};applyLog=[];recording=true;return performance.now()};
 window.end=start=>{recording=false;return {...metrics,applyLog:[...applyLog],elapsedMs:performance.now()-start}};
-window.viewer=document.createElement(previewTag);$('#main').append(viewer);
+window.viewer=document.createElement(previewTag);viewer.setLayoutOwner(new FixtureLegacyLayoutOwner(viewer));$('#main').append(viewer);
 window.file={kind:'text',path:'synthetic.txt',name:'synthetic.txt',text:'Original synthetic text',sizeBytes:23,truncated:false,editable:true,version:'a'.repeat(64),lineEnding:'lf'};
 window.draft='Unsent synthetic editor draft';
 window.state={activePath:file.path,tabs:[file],enabledPreviewers:[],editor:{path:file.path,draft,saving:false}};

@@ -331,8 +331,8 @@
       "name": "Multi-account Tasks",
       "category": "developer-tools",
       "api": 1,
-      "version": "1.0.97",
-      "releaseTag": "plugin-assets-2026-11-09",
+      "version": "1.0.98",
+      "releaseTag": "plugin-assets-2026-12-01",
       "capabilities": [
         "developer-tools"
       ]

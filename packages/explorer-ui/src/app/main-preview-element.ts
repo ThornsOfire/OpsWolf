@@ -24,6 +24,7 @@ import { cloneView,firstVisibleLineOffset,formatBytes,isCsvPreviewPath,isDiagram
 import { documentEditorVisibility } from "../features/preview/editor-visibility";
 import type { MainPreviewViewport } from '../contracts/main-preview';
 import type { DiagramPreviewJob,DocxBlockSplitResult,DocxPaginationClock,FocusSnapshot,MainPreviewActivateDetail,MainPreviewActivateEvent,MainPreviewCloseDetail,MainPreviewCloseEvent,MainPreviewDraftDetail,MainPreviewDraftEvent,MainPreviewEditorState,MainPreviewEmptyView,MainPreviewFileView,MainPreviewGitDiffView,MainPreviewMediaView,MainPreviewModelView,MainPreviewPathDetail,MainPreviewReloadEvent,MainPreviewSaveEvent,MainPreviewState,MainPreviewTextView,ModelMemoryCacheScope,ModelPreviewJob,ModelPreviewSourceInspection,NotebookCellModel,NotebookMimeBundle,NotebookModel,NotebookOutputModel,NotebookPreviewJob,NotebookRenderBudget,OfficeDomBudget,OfficePreviewJob,ParsedXlsxWorksheet,PdfPreviewJob,SuppressedAttributes,XlsxSharedStrings,XlsxStyleTable,XlsxWorksheetMeta } from "../file-preview/contracts";
+import { qualifiedComposerEditor } from '../host/native-surfaces/composer-citations';
 import { localizeOwnedUi } from "../i18n";
 import { getFileIcon,icons } from "../icons";
 import { ensurePluginPackage,isPluginPackageLoaded } from "../plugin-runtime";
@@ -69,7 +70,7 @@ export class CodeCodexMainPreviewElement extends HTMLElement {
   _minimapEnabled = true;
   readonly _editorPane = new EditorPaneLayout(this);
   readonly _editorHeader: CompactNativeHeader;
-  private readonly nativePanelOwner = new NativePanelOwner(this);
+  private nativePanelOwner = new NativePanelOwner(this);
   private embeddedReadOnly = false;
   readonly _citationUi:EditorCitations;
   readonly _linkUi:EditorLinks;
@@ -154,6 +155,7 @@ export class CodeCodexMainPreviewElement extends HTMLElement {
         :host([data-embedded-reader]) :is(.tab-strip,.editor-pane-actions,.editor-pane-resizer,.open-files-menu) { display:none !important; }
         :host([data-embedded-reader]) .panel-mount { grid-row:1;min-height:0; }
         :host([data-embedded-reader]) .preview-meta-bar button { color:inherit;background:transparent;border:1px solid currentColor;border-radius:4px;cursor:pointer; }
+        .editor-pane-hide { white-space:nowrap; }
       </style>
       <div class="surface">
         <div class="editor-pane-actions">
@@ -161,6 +163,7 @@ export class CodeCodexMainPreviewElement extends HTMLElement {
           <button type="button" class="open-files-toggle" popovertarget="open-files-menu" popovertargetaction="toggle" data-tooltip="All open files" aria-label="All open files" aria-haspopup="menu" aria-expanded="false">▾</button>
           <button type="button" class="word-wrap-toggle" data-tooltip="Enable word wrap" aria-label="Enable word wrap" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 3h12M2 7h9a3 3 0 0 1 0 6H8m2-2-2 2 2 2M2 11h3"/></svg></button>
           <button type="button" class="editor-fullscreen-toggle" data-tooltip="Expand editor" aria-label="Expand editor" aria-pressed="false"></button>
+          <button type="button" class="editor-pane-hide">Hide editor</button>
           <button type="button" class="editor-pane-close" data-tooltip="Close all unpinned tabs" aria-label="Close all unpinned tabs">×</button>
         </div>
         <div class="editor-pane-resizer" role="separator" aria-label="Editor pane width" aria-orientation="vertical" tabindex="0"></div>
@@ -210,6 +213,16 @@ export class CodeCodexMainPreviewElement extends HTMLElement {
     this._required('.editor-fullscreen-toggle').addEventListener('click', () => {
       this._panePreference.docked = !this._panePreference.docked;
       this._savePanePreference();this._syncSuppression();
+    });
+    this._required('.editor-pane-hide').addEventListener('click', () => {
+      if (this.embeddedReadOnly || !this.hasAttribute('data-editor-visible')) return;
+      this.hideEditor();
+      const threadId = this._state.workspace?.threadId;
+      if (!threadId) return;
+      const composer = qualifiedComposerEditor(this.ownerDocument, threadId);
+      if (composer && !composer.matches(':disabled,[readonly],[aria-disabled="true"],[aria-readonly="true"]')) {
+        composer.focus({preventScroll:true});
+      }
     });
     this._required('.editor-pane-close').addEventListener('click', () => {
       this.dispatchEvent(new CustomEvent('cle-main-preview-close-all',{bubbles:true,composed:true}));
@@ -370,6 +383,13 @@ export class CodeCodexMainPreviewElement extends HTMLElement {
     this.embeddedReadOnly = true;
     this.setAttribute('data-embedded-reader', '');
     this.setState(state);
+  }
+
+  /** Composition supplies the same owner used by tree and native adapters. */
+  setLayoutOwner(owner: NativePanelOwner): void {
+    if (this.nativePanelOwner === owner) return;
+    this.nativePanelOwner = owner;
+    this.setState(this._state);
   }
 
   setState(state: MainPreviewState): void {
@@ -718,7 +738,7 @@ export class CodeCodexMainPreviewElement extends HTMLElement {
     this._cancelDiagramPreview();
     this._cancelModelPreview();
     this.removeAttribute('data-native-diff-active');
-    if(!this.embeddedReadOnly&&this.nativePanelOwner.usesNativeLayout()){this._panelMount.replaceChildren();return;}
+    if(!this.embeddedReadOnly&&this.nativePanelOwner.blocksLegacyLayout(this._state.workspace)){this._panelMount.replaceChildren();return;}
     if (this._state.activePath === null) {
       if(this._editorVisible) {
         const empty=this.ownerDocument.createElement('div');empty.className='editor-empty';
@@ -2345,7 +2365,7 @@ export class CodeCodexMainPreviewElement extends HTMLElement {
   _syncSuppression(): void {
     // Current Codex owns every split and native buffer. Retained legacy session
     // data must never reserve another column or suppress chat on this host.
-    if (this.embeddedReadOnly || this.nativePanelOwner.usesNativeLayout()) {
+    if (this.embeddedReadOnly || this.nativePanelOwner.blocksLegacyLayout(this._state.workspace)) {
       this._paneResizeCleanup?.(); this._editorPane.restore(); this._restoreSuppressedChildren();
       this._syncNativeTitle(null); this._syncNativeViewportBounds(this, null);
       this.removeAttribute('data-editor-pane'); this.removeAttribute('data-editor-pane-open');

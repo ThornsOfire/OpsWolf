@@ -803,12 +803,12 @@
     "name": "Multi-account Tasks",
     "category": "developer-tools",
     "api": 1,
-    "version": "1.0.97",
-    "releaseTag": "plugin-assets-2026-11-09",
-    "asset": "CodeCodex-plugin-multi-account-1.0.97.js",
-    "relativePath": "CodeCodex-plugin-multi-account-1.0.97.js",
+    "version": "1.0.98",
+    "releaseTag": "plugin-assets-2026-12-01",
+    "asset": "CodeCodex-plugin-multi-account-1.0.98.js",
+    "relativePath": "CodeCodex-plugin-multi-account-1.0.98.js",
     "size": 210465,
-    "sha256": "4f4a1a82bf44b4789a1bddfa90b806cc0945db0d2ce594234a448e1f00636900",
+    "sha256": "4a77f119d0789d1e28b0289b54ad54630050dc6ad0495fb6dd5a43089001cb85",
     "resources": [],
     "capabilities": [
       "developer-tools"

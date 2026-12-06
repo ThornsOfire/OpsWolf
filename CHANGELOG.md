@@ -10,7 +10,9 @@ This initial record was reconstructed from the fork's commits and checked implem
 
 ### Added
 
-- The native-file migration routes supported file opens into Codex's right tab strip. Supported native file tabs automatically receive project pins and an optional read-only saved-file preview. Native editors keep their buffers and saves; browser tabs keep their native presentation. E and its replacement-pane behavior are removed. Existing project bookmarks remain available without opening a competing column. Failed opens and saves keep retained OpsWolf drafts. This migration is present in local alpha.30; remaining native-workflow gaps are documented separately. [Native file workflow](docs/editor/README.md#existing-native-text-and-markdown-tabs).
+- The native-editor workflow restores scrolling and active-tab reveal on the original right tab row, adds Close all through Codex's own confirmation and pin handling, and exposes Source/Preview without the initial menu detour where the native action is qualified. Source alone gets Save now, honest autosave/error status and native wrap status. Native tab pins replace the everyday OpsWolf pin bar; old bookmarks remain available through an explicit Saved bookmarks command. Historical/read-only recovery is retained, while the redundant everyday Saved file preview button is removed. Rain qualification persists in Preview and Source. These changes are included in local alpha.34; portable publication and recipient acceptance are separate.
+
+- The native-file migration routes supported file opens into Codex's right tab strip. The initial migration added project pins and an optional read-only saved-file preview to supported tabs; alpha.34 replaces their everyday controls as described above. Native editors keep their buffers and saves; browser tabs keep their native presentation. E and its replacement-pane behavior are removed. Existing project bookmarks remain available without opening a competing column. Failed opens and saves keep retained OpsWolf drafts. This migration is present in local alpha.30; remaining native-workflow gaps are documented separately. [Native file workflow](docs/editor/README.md#existing-native-text-and-markdown-tabs).
 
 - In the current native layout, Changes retains its original tab, divider and controls. Recorded response patches remain readable inline, with a separate action to open the current file. The left tree reserves its own column; restoring older OpsWolf session state cannot reserve another editor pane.
 
@@ -101,6 +103,12 @@ This initial record was reconstructed from the fork's commits and checked implem
 - The native Codex sidebar waits for your first chat selection before collapsing once per launch. Startup, project browsing and automatic chat restoration leave its native state alone. Manually toggling it opts out of further automatic collapse; the explorer has independent controls. ([initial sidebar behavior](https://github.com/ThornsOfire/OpsWolf/commit/52eeb34))
 
 ### Fixed
+
+- File-tree opens find Codex's native right-panel action modules when the host packages its web UI in a separate archive. Click and context-menu Preview retain native format selection and leave chat in the main pane.
+
+- Qualified native file headers expose the original Search and Source/Preview actions directly, instead of keeping a duplicate mode shortcut beside the three-dot File controls menu. The overflow menu remains available while open or when native actions cannot safely fit; original handlers and buffers remain native.
+
+- File opening now shares one native-pane owner across the explorer, drawer, readers and native adapters. Missing or changing host markers cannot open the standalone editor; uncertain actions keep existing tabs and drafts. The retained legacy pane has a separate Hide editor action, and closing its last unpinned file no longer opens an empty pane. These changes are included in locally activated alpha.34.
 
 - Rain clears the native source viewer's layered background rule and avoids duplicate dark masks in supported right file tabs. Files inside the shared main use the same contrast mask as chat, including its configured opacity, while preserving text and edit highlights.
 
@@ -194,6 +202,8 @@ This initial record was reconstructed from the fork's commits and checked implem
 - The editor's top bar creeping downward when content/reader headers were measured as app chrome. Header reservations now use app-shell headers, with a restricted legacy fallback. ([header drift](https://github.com/ThornsOfire/OpsWolf/commit/ba3926d))
 
 ### Removed
+
+- The file tree's X/Hide button is removed. Use its collapse arrow or the OpsWolf menu's Hide/Show File Tree command instead.
 
 - The first experimental workspace scanner, before/after snapshot archive, capture/chunk bridge routes, and custom snapshot diff generator. Native patch records replaced that design without a second permanent diff archive. See the [cleanup audit](docs/editor/tracker-cleanup.md) for evidence and coverage limits. ([backend replacement](https://github.com/ThornsOfire/OpsWolf/commit/1e17303), [renderer replacement](https://github.com/ThornsOfire/OpsWolf/commit/2c8642e))
 - The temporary live-popup filename-matching adapter. The native comparison host now preserves Codex's own exact file selection. ([replacement](https://github.com/ThornsOfire/OpsWolf/commit/edcc52f))

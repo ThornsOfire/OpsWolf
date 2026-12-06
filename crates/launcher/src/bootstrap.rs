@@ -60,8 +60,17 @@ struct BootstrapMetadata<'a> {
 /// or execute official actions here. Renderer capability/response checks remain required.
 pub fn appearance_module_hints(executable: Option<&Path>) -> serde_json::Value {
     let result = executable.ok_or("installation-unavailable").and_then(|p| {
-        let path=p.parent().ok_or("installation-parent")?.join("resources/app.asar");
-        read_appearance_modules(&path)
+        let resources = p.parent().ok_or("installation-parent")?.join("resources");
+        let webview = resources.join("webview.asar");
+        // A split installation serves its UI from webview.asar. An invalid
+        // split archive must fail instead of supplying hints from app.asar.
+        match webview.symlink_metadata() {
+            Ok(_) => read_appearance_modules(&webview),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                read_appearance_modules(&resources.join("app.asar"))
+            }
+            Err(_) => Err("bundle-metadata"),
+        }
     });
     let (value,stage)=match result {
         Ok(v)=>(v,"module-inventory"),
@@ -269,6 +278,58 @@ mod tests {
         let v=read_appearance_modules(&p).unwrap();assert_eq!(v["initial"],serde_json::json!(["./assets/app-initial-old_or_NEW.js"]));assert_eq!(v["appearance"],serde_json::json!(["./assets/run-app-action-in-primary-window-unknown.js"]));assert!(!v.to_string().contains("account-secret"));
         assert_eq!(appearance_module_hints(None)["stage"],"installation-unavailable");
     }
+    #[test]
+    fn appearance_inventory_uses_installed_webview_archive_when_present() {
+        let root = TempDir::new().unwrap();
+        let executable = root.path().join("Codex.exe");
+        let resources = root.path().join("resources");
+        fs::create_dir(&resources).unwrap();
+        fixture_asar(
+            &resources.join("app.asar"),
+            serde_json::json!({"app-initial-legacy.js":{"offset":"0","size":1}}),
+        );
+        let legacy = appearance_module_hints(Some(&executable));
+        assert_eq!(legacy["initial"], serde_json::json!(["./assets/app-initial-legacy.js"]));
+
+        let html = r#"<script type="module" src="/assets/123.fixture.js"></script>"#;
+        let runtime = "var r={};r.c={};r.m={};export{r as __webpack_require__};";
+        let header = serde_json::to_vec(&serde_json::json!({"files":{"webview":{"files":{
+            "index.html":{"offset":"0","size":html.len()},
+            "assets":{"files":{"123.fixture.js":{"offset":html.len().to_string(),"size":runtime.len()}}}
+        }}}})).unwrap();
+        let size = header.len() as u32;
+        let mut archive = Vec::new();
+        for value in [4, size + 8, size + 4, size] {
+            archive.extend(value.to_le_bytes());
+        }
+        archive.extend(header);
+        archive.extend(html.as_bytes());
+        archive.extend(runtime.as_bytes());
+        fs::write(resources.join("webview.asar"), archive).unwrap();
+
+        let split = appearance_module_hints(Some(&executable));
+        assert_eq!(split["initial"], serde_json::json!([]));
+        assert_eq!(split["runtimes"], serde_json::json!(["./assets/123.fixture.js"]));
+    }
+
+    #[test]
+    fn appearance_inventory_does_not_fall_back_from_invalid_webview_archive() {
+        let root = TempDir::new().unwrap();
+        let executable = root.path().join("Codex.exe");
+        let resources = root.path().join("resources");
+        fs::create_dir(&resources).unwrap();
+        fixture_asar(
+            &resources.join("app.asar"),
+            serde_json::json!({"app-initial-legacy.js":{"offset":"0","size":1}}),
+        );
+        let split = resources.join("webview.asar");
+        fs::create_dir(&split).unwrap();
+        assert_eq!(appearance_module_hints(Some(&executable))["stage"], "bundle-regular-file");
+        fs::remove_dir(&split).unwrap();
+        fs::write(&split, [0; 16]).unwrap();
+        assert_eq!(appearance_module_hints(Some(&executable))["stage"], "bundle-header-budget");
+    }
+
     #[test] fn appearance_inventory_rejects_paths_ambiguous_and_out_of_bounds_entries(){
         let root=TempDir::new().unwrap();let p=root.path().join("app.asar");
         for (entries,stage) in [(serde_json::json!({"run-app-action-in-primary-window-../evil.js":{"offset":"0","size":1}}),"module-role-path"),(serde_json::json!({"app-initial-a.js":{"offset":"9999999","size":1}}),"module-entry-bound"),(serde_json::json!({"app-initial-a.js":{"offset":"0","size":1,"unpacked":true}}),"module-entry-bound")] {

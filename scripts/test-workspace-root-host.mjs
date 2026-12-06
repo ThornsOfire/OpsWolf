@@ -1,4 +1,6 @@
-import {builtExplorerTag,registeredExplorerIdentity} from './ui-build-identity.mjs';
+import {registeredExplorerIdentity} from './ui-build-identity.mjs';
+import {build,stop} from '../packages/explorer-ui/node_modules/esbuild/lib/main.js';
+import {legacyLayoutFixturePlugin} from './legacy-layout-fixture.mjs';
 import { installedBackgroundFixture } from './background-package-fixture.mjs';
 import {writeFileSync, readFileSync, mkdirSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -6,7 +8,21 @@ import {launchFixture,delay} from './browser-fixture.mjs';
 import assert from 'node:assert/strict';
 import {join, resolve} from 'node:path';
 const root=resolve(import.meta.dirname,'..');
-const tag=builtExplorerTag(root);
+const ui=resolve(root,'packages/explorer-ui');
+const {version}=JSON.parse(readFileSync(join(ui,'package.json'),'utf8'));
+const catalog=JSON.parse(readFileSync(join(ui,'dist/plugins/catalog.json'),'utf8'));
+const tag='code-codex-v'+version.replaceAll('.','-');
+// The dirty-root checks deliberately use the retained legacy editor.
+// Admit only the initial synthetic root/chat in this isolated source bundle.
+const application=(await build({
+ entryPoints:[join(ui,'src/index.ts')],bundle:true,write:false,format:'iife',target:'chrome120',
+ plugins:[legacyLayoutFixturePlugin(root,[{rootPath:'C:/Fixture/projectless',threadId:'thread_current_001'}])],
+ loader:{'.png':'dataurl','.webp':'dataurl'},
+ define:{__CODE_CODEX_VERSION__:JSON.stringify(version),__CODE_CODEX_PLUGIN_CATALOG__:JSON.stringify(catalog),__CODE_CODEX_STARTUP_EXAMPLES__:'[]',
+ __CODE_CODEX_PIXEL_SCULPT_IMAGE__:'""',__CODE_CODEX_STARTUP_TRANSITION_CSS__:'""',__CODE_CODEX_PPT_WORKER_SOURCE__:'""',
+ __CODE_CODEX_PPT_WASM_BASE64__:'""',__CODE_CODEX_PPT_VIEWER_STYLES__:'""'}
+})).outputFiles[0].contents;
+stop();
 const page=(active,id,title)=>`<div data-app-shell-active-page="${active}" style="display:${active?'contents':'none'}"><div class="_Workspace_new" data-app-shell-page-surface="true"><header data-app-shell-titlebar="true"><span data-app-shell-titlebar-content>${title}</span></header><div class="_MainContentClip_new"><main data-app-shell-main-surface="default"><div class="_WorkspaceContent_new"><div data-app-shell-workspace-layout="split"><div data-app-shell-main-content-top-fade="visible"><div class="_MainContentTopFade_new"></div></div><article data-response-annotation-conversation="${id}">Conversation</article><div data-thread-scroll-footer="true"><div class="pointer-events-none bg-surface"></div><div data-above-composer-conversation-id="${id}"><textarea>Preserved draft</textarea></div></div></div></div></main></div></div></div>`;
 const script=`
 const calls=[];let watchFinished=false;let nativeThread='thread_current_001';
@@ -77,7 +93,7 @@ const rootResynced=calls.filter(x=>x==='explorer.list').length>=3;
 const result={moduleBootstrapRetained:window.fixtureBootstrapIntact,readyBeforeWatch,rootResynced,positions,label,maskClear,fileTransparent,clickable,dirtyRootDeferred,movedEmptyRoot,otherRoot,returnedRoot,switchInline:e.dataset.placement==='inline',calls,errors:testErrors};
 window.fixtureResult=result;
 }catch(error){window.fixtureResult={error:String(error),errors:testErrors,calls};}})();`;
-const html=`<!doctype html><html data-theme="dark"><head><meta charset="UTF-8"><link rel="modulepreload" href="/app-initial-current-ui.js"><style>
+const html=`<!doctype html><html data-theme="dark" data-opswolf-test-legacy-layout><head><meta charset="UTF-8"><link rel="modulepreload" href="/app-initial-current-ui.js"><style>
 *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0}body{font:13px 'Segoe UI';color:#ddd;background:#182030;display:flex}nav{flex:none;width:50px}
 [data-app-shell-workspace-row]{display:flex;flex:1;min-width:0;height:100%}aside{flex:none;width:200px;background:#181818}.sidebar-navigation{background:#181818}
 ._Workspace_new{display:contents}._MainContentClip_new{flex:1;display:flex;min-width:0}main{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;margin-top:8px;background:#181818}
@@ -88,9 +104,9 @@ article{flex:1;padding:20px}[data-thread-scroll-footer]{position:relative;paddin
 const fixture=join(root,'artifacts/workspace-root-host.html');
 mkdirSync(join(root,'artifacts'),{recursive:true});
 writeFileSync(fixture,html);
-const server=createServer((req,res)=>{if(req.url==='/explorer.js'){res.setHeader('Content-Type','text/javascript');res.end(readFileSync(join(root,'packages/explorer-ui/dist/explorer.js')));return;}if(req.url==='/app-initial-current-ui.js'){res.setHeader('Content-Type','text/javascript');res.end(`export const adapter={appActions:{runInPrimaryWindow:async({action})=>({mode:action.mode??'dark'})},clientCoordination:{invalidateQueryCache:async()=>({})}};`);return;}res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);});
+const server=createServer((req,res)=>{if(req.url==='/explorer.js'){res.setHeader('Content-Type','text/javascript');res.end(application);return;}if(req.url==='/app-initial-current-ui.js'){res.setHeader('Content-Type','text/javascript');res.end(`export const adapter={appActions:{runInPrimaryWindow:async({action})=>({mode:action.mode??'dark'})},clientCoordination:{invalidateQueryCache:async()=>({})}};`);return;}res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 let browser,result;
-try{browser=await launchFixture(`http://127.0.0.1:${server.address().port}/`);await registeredExplorerIdentity(browser,{tag});for(let i=0;i<300;i++){result=await browser.evaluate('window.fixtureResult');if(result)break;await delay(40);}assert.ok(result,'fixture completed');writeFileSync(join(root,'artifacts/workspace-root-host-result.json'),JSON.stringify(result,null,2));const shot=await browser.command('Page.captureScreenshot');writeFileSync(join(root,'artifacts/workspace-root-host.png'),Buffer.from(shot.data,'base64'));}finally{await browser?.close();await new Promise(r=>server.close(r));}
+try{browser=await launchFixture(`http://127.0.0.1:${server.address().port}/`);await registeredExplorerIdentity(browser,{tag,version});for(let i=0;i<300;i++){result=await browser.evaluate('window.fixtureResult');if(result)break;await delay(40);}assert.ok(result,'fixture completed');writeFileSync(join(root,'artifacts/workspace-root-host-result.json'),JSON.stringify(result,null,2));const shot=await browser.command('Page.captureScreenshot');writeFileSync(join(root,'artifacts/workspace-root-host.png'),Buffer.from(shot.data,'base64'));}finally{await browser?.close();await new Promise(r=>server.close(r));}
 console.log({...result,calls:result.calls.length});
 assert.equal(result.error,undefined);for(const key of ['moduleBootstrapRetained','readyBeforeWatch','rootResynced','positions','maskClear','fileTransparent','clickable','dirtyRootDeferred','movedEmptyRoot','otherRoot','returnedRoot','switchInline'])assert.equal(result[key],true,key);assert.deepEqual(result.errors,[]);

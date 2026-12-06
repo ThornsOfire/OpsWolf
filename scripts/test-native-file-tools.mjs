@@ -10,7 +10,7 @@ const root=resolve(import.meta.dirname,'..'),labelIndex=process.argv.indexOf('--
 const label=labelIndex<0?'current':process.argv[labelIndex+1];assert.match(label,/^[a-zA-Z0-9_-]+$/);
 const out=resolve(root,'artifacts/f58-native-file-tools',label);mkdirSync(out,{recursive:true});
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const sources=['packages/explorer-ui/src/features/preview/native-file-tools.ts','packages/explorer-ui/src/host/native-file-tabs.ts','packages/explorer-ui/src/code-rain-native-surfaces.ts','scripts/test-native-file-tools.mjs'];
+const sources=['packages/explorer-ui/src/features/preview/native-file-tools.ts','packages/explorer-ui/src/host/native-file-mode.ts','packages/explorer-ui/src/host/native-file-header.ts','packages/explorer-ui/src/host/native-file-tabs.ts','packages/explorer-ui/src/code-rain-native-surfaces.ts','scripts/test-native-file-tools.mjs'];
 const source=sources.map(path=>({path,sha256:hash(readFileSync(resolve(root,path)))}));
 const bundle=(await build({bundle:true,write:false,format:'iife',target:'chrome120',
  stdin:{loader:'ts',resolveDir:resolve(root,'packages/explorer-ui/src'),contents:`import {NativeFileTools} from './features/preview/native-file-tools';window.NativeFileTools=NativeFileTools;`},
@@ -28,13 +28,14 @@ window.setup=()=>{
  for(const b of document.querySelectorAll('#tab button,#native-save'))b.onclick=()=>nativeClicks++;
  window.panel=document.querySelector('#panel');window.column=document.querySelector('#column');window.body=document.querySelector('#body');window.nativeBuffer=document.querySelector('#native-buffer');window.nativeHeader=document.querySelector('#native-header');
  window.tools=new NativeFileTools({element:document.querySelector('#explorer'),get context(){return context;},get enabled(){return enabled;},pinnedPaths:()=>pins,togglePin:path=>{pinCalls.push(path);pins=pins.includes(path)?pins.filter(p=>p!==path):[...pins,path];},openFile:async path=>{openCalls.push({path,context});return await openImpl(path);},hasRetainedDraft:()=>retained,showRetainedDraft:()=>{recoveryCalls++;recoveryImpl();},mountPreview:(container,path,current)=>{if(throwMount)throw Error('Synthetic mount failure');const item={container,path,current};mounts.push(item);const text=previewText;const finish=()=>{if(current()){container.textContent=text;applied++;}};if(delayed)jobs.push(finish);else finish();return {dispose(){disposals++;if(throwDispose)throw Error('Synthetic disposal failure');}};}});
- window.toolRow=()=>document.querySelector('[data-code-codex-owned="native-file-tools"]');window.q=s=>toolRow()?.shadowRoot.querySelector(s);
+ window.showAux=()=>tools.showPreview(panel.dataset.tabId.split('C:/Fixture/')[1]);window.closeAux=()=>q('.close-preview').click();
+ window.toolRow=()=>document.querySelector('[data-code-codex-owned="native-file-surface"]');window.q=s=>toolRow()?.shadowRoot.querySelector(s);
 };
 setup();
 </script>`;
 const server=createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/fixture.js'?'text/javascript':'text/html');res.end(req.url==='/fixture.js'?bundle:html);});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
-let browser;const report={passed:false,source,bundleSha256:hash(bundle),checks:[],limits:['Production tools controller and frame/tab qualification against synthetic native file layout; preview/open/pin ports are controlled doubles.','No actual Codex desktop, embedded renderer, installed preview plugin or native-save integration acceptance.']};
+let browser;const report={passed:false,source,bundleSha256:hash(bundle),checks:[],limits:['Production tools controller and frame/tab qualification against synthetic native file layout; auxiliary reader ports are controlled doubles; native mode/save controls are synthetic.','No actual Codex desktop, embedded renderer, installed preview plugin or native-save integration acceptance.']};
 try {
  browser=await launchFixture(`http://127.0.0.1:${server.address().port}`);const ev=e=>browser.evaluate(e);
  const until=async e=>{for(let i=0;i<100;i++){if(await ev(e))return;await delay(30);}throw Error('Not ready: '+e);};
@@ -45,27 +46,24 @@ try {
  await check('Observed left-tree sibling layout attaches exactly before the unchanged native body',`toolRow()?.parentElement===column&&toolRow().previousElementSibling===nativeHeader&&toolRow().nextElementSibling===body&&nativeChildrenSnapshot.every(e=>e.parentElement===column)`);
  await check('Automatic attachment preserves native focus, chat width, buffers and every native inline style',`document.activeElement===nativeSave&&Math.abs(document.querySelector('#chat').getBoundingClientRect().width-chatWidth)<.1&&nativeBuffer.value==='Keep native unsaved buffer'&&document.querySelector('#composer').value==='Keep unsent chat'&&nativeStyleSnapshot.every(([e,s])=>e.getAttribute('style')===s)`);
  await ev(`tools.start();tools.refresh();tools.sync()`);
- await check('Repeated start/refresh/sync keeps one tools row and one native writer',`document.querySelectorAll('[data-code-codex-owned="native-file-tools"]').length===1&&panel.querySelectorAll('textarea').length===1&&!toolRow().shadowRoot.querySelector('textarea,[contenteditable=true]')`);
- await check('Pinned menu retains literal safe names and excludes paths outside the workspace',`[...q('.pins').options].map(o=>o.value).join('|')==='|notes.txt|other/notes café #2%ff.txt'&&q('.pin').getAttribute('aria-pressed')==='true'`);
- await ev(`q('.pin').click()`);
- await check('Unpin delegates once without native button interception',`pinCalls.length===1&&pinCalls[0]==='notes.txt'&&q('.pin').textContent==='Pin'&&nativeClicks===0`);
- await ev(`q('.pin').click();q('.pins').value='other/notes café #2%ff.txt';q('.pins').dispatchEvent(new Event('change'))`);await delay(30);
- await check('Pinned destination uses the provided open port with literal path',`openCalls.length===1&&openCalls[0].path==='other/notes café #2%ff.txt'&&!q('.pins').disabled&&nativeBuffer.value==='Keep native unsaved buffer'`);
+ await check('Repeated start/refresh/sync keeps one tools row and one native writer',`document.querySelectorAll('[data-code-codex-owned="native-file-surface"]').length===1&&panel.querySelectorAll('textarea').length===1&&!toolRow().shadowRoot.querySelector('textarea,[contenteditable=true]')`);
+ await check('Retired pin bar/dropdown and everyday saved-preview action are absent',`!q('.pin')&&!q('.pins')&&!q('.toggle')&&pinCalls.length===0&&openCalls.length===0`);
+ await check('Unknown mode has no editing toolbar',`q('.bar').hidden`);
  await ev(`document.querySelector('#native-save').click();document.querySelector('#tab button[data-app-shell-tab-close-button]').click()`);
  await check('Native header and tab button handlers remain callable',`nativeClicks===2&&nativeSave.isConnected&&nativeBuffer.isConnected`);
- await ev(`q('.toggle').click()`);
+ await ev(`showAux()`);
  await check('Saved preview mounts read-only with a bounded height while the native editor remains visible',`mounts.length===1&&mounts[0].current()&&q('.slot').textContent.includes('Native unsaved changes may differ')&&q('.slot').getBoundingClientRect().height<=320&&q('.slot').getBoundingClientRect().height<column.getBoundingClientRect().height*.41&&body.getBoundingClientRect().height>column.getBoundingClientRect().height*.45&&nativeBuffer.getBoundingClientRect().height>0`);
- await ev(`q('.toggle').click()`);
+ await ev(`closeAux()`);
  await check('Closing the auxiliary preview disposes it and invalidates async completion',`disposals===1&&!mounts[0].current()&&q('.slot').hidden&&nativeBuffer.value==='Keep native unsaved buffer'`);
- await ev(`delayed=true;q('.toggle').click();window.pendingPreview=mounts.at(-1);q('.toggle').click();window.appliedBefore=applied;jobs.splice(0).forEach(run=>run())`);
+ await ev(`delayed=true;showAux();window.pendingPreview=mounts.at(-1);closeAux();window.appliedBefore=applied;jobs.splice(0).forEach(run=>run())`);
  await check('A cancelled pending preview cannot apply late data',`!pendingPreview.current()&&applied===appliedBefore&&q('.slot').hidden`);
- await ev(`delayed=false;q('.toggle').click();window.oldMount=mounts.at(-1);panel.dataset.tabId=document.querySelector('#tab').dataset.tabId='browser:fixture';tools.refresh()`);
+ await ev(`delayed=false;showAux();window.oldMount=mounts.at(-1);panel.dataset.tabId=document.querySelector('#tab').dataset.tabId='browser:fixture';tools.refresh()`);
  await check('Browser selection removes only owned tools and disposes its preview',`!toolRow()&&!oldMount.current()&&nativeHeader.parentElement===column&&nativeBuffer.isConnected`);
  await ev(`panel.dataset.tabId=document.querySelector('#tab').dataset.tabId='text-editor:local:C:/Fixture/other.txt';tools.refresh()`);
- await check('A newly selected supported file attaches tools for its own path',`!!toolRow()&&q('.pin').getAttribute('aria-pressed')==='false'`);
- await ev(`q('.toggle').click();window.replacedMount=mounts.at(-1);window.oldPanel=panel;window.nextPanel=panel.cloneNode(true);nextPanel.querySelector('[data-code-codex-owned="native-file-tools"]').remove();panel.replaceWith(nextPanel);window.panel=nextPanel;window.column=panel.querySelector('#column');window.body=panel.querySelector('#body');window.nativeHeader=panel.querySelector('#native-header');window.nativeBuffer=panel.querySelector('#native-buffer');tools.refresh()`);
- await check('Panel replacement retires the old preview and attaches once to the fresh native column',`!replacedMount.current()&&!oldPanel.isConnected&&toolRow().parentElement===column&&document.querySelectorAll('[data-code-codex-owned="native-file-tools"]').length===1`);
- await ev(`delayed=true;q('.toggle').click();window.workspaceMount=mounts.at(-1);window.detachedPin=q('.pin');window.pinCount=pinCalls.length;context={...context,threadId:'other_thread_fixture'};tools.sync();jobs.splice(0).forEach(run=>run());detachedPin.click()`);
+ await check('A newly selected supported file attaches tools for its own path',`!!toolRow()&&q('.bar').hidden&&!q('.pin')`);
+ await ev(`showAux();window.replacedMount=mounts.at(-1);window.oldPanel=panel;window.nextPanel=panel.cloneNode(true);nextPanel.querySelector('[data-code-codex-owned="native-file-surface"]').remove();panel.replaceWith(nextPanel);window.panel=nextPanel;window.column=panel.querySelector('#column');window.body=panel.querySelector('#body');window.nativeHeader=panel.querySelector('#native-header');window.nativeBuffer=panel.querySelector('#native-buffer');tools.refresh()`);
+ await check('Panel replacement retires the old preview and attaches once to the fresh native column',`!replacedMount.current()&&!oldPanel.isConnected&&toolRow().parentElement===column&&document.querySelectorAll('[data-code-codex-owned="native-file-surface"]').length===1`);
+ await ev(`delayed=true;showAux();window.workspaceMount=mounts.at(-1);window.detachedClose=q('.close-preview');window.pinCount=pinCalls.length;context={...context,threadId:'other_thread_fixture'};tools.sync();jobs.splice(0).forEach(run=>run());detachedClose.click()`);
  await check('Workspace switch invalidates pending preview and detached tools actions',`!toolRow()&&!workspaceMount.current()&&pinCalls.length===pinCount`);
  await ev(`context={threadId:'thread_tools_fixture',rootPath:'C:/Fixture'};tools.refresh();enabled=false;tools.sync()`);
  await check('Disabled controller removes its row',`!toolRow()`);
@@ -74,15 +72,13 @@ try {
  await ev(`column.className=columnClass;tools.refresh();const foreign=document.createElement('div');foreign.dataset.codeCodexOwned='other-tools';column.insertBefore(foreign,body);window.foreign=foreign;tools.refresh()`);
  await check('Additional unknown layout children do not get ignored to force an attachment',`!toolRow()&&foreign.isConnected&&nativeBuffer.isConnected`);
  await ev(`foreign.remove();tools.refresh();document.querySelector('#page').style.height='110px';panel.style.height='110px';tools.refresh()`);
- await check('Short panels disable preview before it could consume the native editor',`!!toolRow()&&q('.toggle').disabled&&body.getBoundingClientRect().height>0`);
- await ev(`document.querySelector('#page').style.height='600px';panel.style.height='600px';tools.refresh();window.openResolver=undefined;openImpl=()=>new Promise(r=>window.openResolver=r);q('.pins').value='notes.txt';q('.pins').dispatchEvent(new Event('change'))`);await until(`!!openResolver`);
- await ev(`window.oldSelect=q('.pins');panel.dataset.tabId=document.querySelector('#tab').dataset.tabId='text-editor:local:C:/Fixture/new.txt';tools.refresh();openResolver(false)`);await delay(30);
- await check('Late pinned-open completion cannot change a replacement tools row',`q('.pins')!==oldSelect&&!q('.pins').disabled&&q('.status').textContent===''`);
- await ev(`throwMount=true;q('.toggle').click();throwMount=false`);
+ await check('Short panels disable preview before it could consume the native editor',`!!toolRow()&&!showAux()&&q('.slot').hidden&&body.getBoundingClientRect().height>0`);
+ await ev(`document.querySelector('#page').style.height='600px';panel.style.height='600px';panel.dataset.tabId=document.querySelector('#tab').dataset.tabId='text-editor:local:C:/Fixture/new.txt';tools.refresh()`);
+ await ev(`throwMount=true;showAux();throwMount=false`);
  await check('Preview mount rejection leaves native editing available',`q('.slot').hidden&&q('.status').textContent.includes('unavailable')&&nativeBuffer.value==='Keep native unsaved buffer'`);
- await ev(`q('.toggle').click();throwDispose=true;tools.dispose();tools.dispose();throwDispose=false`);
+ await ev(`showAux();throwDispose=true;tools.dispose();tools.dispose();throwDispose=false`);
  await check('Cleanup failures and repeated dispose still remove only owned UI',`!toolRow()&&nativeBuffer.isConnected&&nativeHeader.isConnected`);
- await ev(`window.beforeMounts=mounts.length;window.beforeDisposals=disposals;for(let i=0;i<4;i++){tools.start();tools.refresh();q('.toggle').click();tools.dispose();}`);
+ await ev(`window.beforeMounts=mounts.length;window.beforeDisposals=disposals;for(let i=0;i<4;i++){tools.start();tools.refresh();showAux();tools.dispose();}`);
  await check('Repeated attach/preview/dispose has one cleanup per preview and no orphan row',`mounts.length-beforeMounts===4&&disposals-beforeDisposals===4&&!toolRow()&&nativeBuffer.value==='Keep native unsaved buffer'`);
  await check('No native buffer, composer, width or browser-error regression',`nativeBuffer.value==='Keep native unsaved buffer'&&document.querySelector('#composer').value==='Keep unsent chat'&&Math.abs(document.querySelector('#chat').getBoundingClientRect().width-chatWidth)<.1&&errors.length===0`);
  await ev(`tools.start();window.opensBefore=openCalls.length;window.mountsBefore=mounts.length;window.shown=tools.showPreview('new.txt','Recorded changes')`);
@@ -91,7 +87,7 @@ try {
  await ev(`window.disposalsBefore=disposals;window.shownSaved=tools.showPreview('new.txt')`);
  await check('Explicit preview replacement disposes the previous renderer and restores the saved snapshot label',`shownSaved&&disposals===disposalsBefore+1&&q('.caption').textContent.includes('Saved file preview')&&q('.caption').textContent.includes('Native unsaved changes may differ')`);
  await ev(`tools.showPreview('new.txt','Recorded changes');panel.dataset.tabId=document.querySelector('#tab').dataset.tabId='text-editor:local:C:/Fixture/notes.txt';tools.refresh()`);
- await check('Selection changes clear historical labels and preview state',`q('.slot').hidden&&q('.toggle').textContent==='Saved file preview'&&!q('.caption').textContent.includes('Recorded changes')`);
+ await check('Selection changes clear historical labels and preview state',`q('.slot').hidden&&!q('.toggle')&&!q('.caption').textContent.includes('Recorded changes')`);
  await ev(`panel.dataset.tabId=document.querySelector('#tab').dataset.tabId='browser:fixture';tools.refresh()`);
  await check('Public preview fails closed on an unsupported current panel',`!tools.showPreview('notes.txt')&&!toolRow()&&openCalls.length===opensBefore&&errors.length===0`);
  await ev(`panel.dataset.tabId=document.querySelector('#tab').dataset.tabId='text-editor:local:C:/Fixture/notes.txt';tools.refresh()`);
@@ -100,8 +96,7 @@ try {
  await check('Recovery delegates only to the in-app read-only port and distinctly labels retained draft content',`recoveryCalls===1&&!q('.retained').hidden&&q('.caption').textContent==='Retained OpsWolf draft · Read only'&&q('.preview').textContent==='Retained unsaved OpsWolf draft (read only)'&&nativeBuffer.value==='Keep native unsaved buffer'&&document.querySelector('#composer').value==='Keep unsent chat'&&openCalls.length===opensBefore`);
  await ev(`window.oldRecovery=q('.retained');tools.dispose();oldRecovery.click()`);
  await check('Detached recovery action cannot invoke the coordinator',`recoveryCalls===1&&!toolRow()&&errors.length===0`);
- await ev(`retained=false;previewText='Read-only saved snapshot';tools.start();window.detachedSelect=q('.pins');tools.dispose();detachedSelect.value='notes.txt';detachedSelect.dispatchEvent(new Event('change'));tools.start();window.replacementSelect=q('.pins');replacementSelect.value='notes.txt';detachedSelect.dispatchEvent(new Event('change'))`);
- await check('Detached pinned menus cannot read or reset replacement controls',`q('.pins')===replacementSelect&&replacementSelect.value==='notes.txt'&&openCalls.length===opensBefore&&errors.length===0`);
+ await ev(`retained=false;previewText='Read-only saved snapshot';tools.start()`);
  await ev(`body.classList.remove('flex-1')`);await until(`!toolRow()`);
  await check('Native body layout mutation automatically removes the tools row',`!toolRow()&&nativeBuffer.isConnected`);
  await ev(`body.classList.add('flex-1')`);await until(`!!toolRow()`);
@@ -142,6 +137,82 @@ try {
  await check('Disabling tools removes the source style without deleting native shadow contents',`!rainStyle()&&sourceShadow.querySelector('pre').textContent==='replacement source'`);
  await ev(`enabled=true;tools.refresh();tools.dispose();tools.dispose()`);
  await check('Disposal removes every owned source style and tools row',`!rainStyle()&&!toolRow()&&errors.length===0`);
+
+ // New workflow: exercise the real mode adapter through the actual tools UI.
+ await ev(`setup();panel.dataset.tabId=document.querySelector('#tab').dataset.tabId='text-editor:local:C:/Fixture/notes.md';
+ nativeHeader.classList.add('@container/file-header');nativeHeader.style.gap='4px';
+ window.nativeMode='preview';window.nativeText='Keep native source draft';window.saveKeys=0;window.nativeModeActions=0;
+ window.renderMode=()=>{const viewer=document.querySelector('#viewer');viewer.replaceChildren();
+  if(nativeMode==='source'){const surface=document.createElement('div');surface.dataset.pierreEditorSurface='';
+   const source=document.createElement('diffs-container');source.style.display='block';const shadow=source.attachShadow({mode:'open'});
+   const pre=document.createElement('pre');pre.dataset.file='';pre.dataset.customStyles='';pre.dataset.overflow='wrap';
+   window.field=document.createElement('div');field.dataset.content='';field.setAttribute('role','textbox');field.contentEditable='true';field.setAttribute('aria-label','C:/Fixture/notes.md');field.textContent=nativeText;
+   pre.append(field);shadow.append(pre);surface.append(source);viewer.append(surface);
+   surface.addEventListener('keydown',e=>{if(e.key==='s'&&e.ctrlKey){saveKeys++;e.preventDefault();}});
+  }else{const scroll=document.createElement('div');scroll.className='cm-scroller';const content=document.createElement('div');content.className='cm-content';content.setAttribute('role','textbox');content.setAttribute('aria-multiline','true');content.setAttribute('aria-placeholder','Write in Markdown…');content.contentEditable='true';content.textContent=nativeText;scroll.append(content);viewer.append(scroll);}
+ };
+ window.trigger=document.createElement('button');trigger.setAttribute('aria-label','File controls');trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls','file-controls-fixture');trigger.textContent='…';
+ trigger.onclick=()=>{const existing=document.getElementById('file-controls-fixture');if(existing){existing.remove();trigger.setAttribute('aria-expanded','false');return;}
+  const menu=document.createElement('div');menu.id='file-controls-fixture';menu.setAttribute('role','dialog');menu.setAttribute('aria-label','File controls');
+  const action=document.createElement('button');action.textContent=nativeMode==='source'?'View preview':'View source';action.onclick=()=>{nativeModeActions++;if(nativeMode==='source')nativeText=field.textContent;nativeMode=nativeMode==='source'?'preview':'source';renderMode();menu.remove();trigger.setAttribute('aria-expanded','false');};menu.append(action);document.body.append(menu);trigger.setAttribute('aria-expanded','true');};
+ nativeHeader.append(trigger);renderMode();tools.start();tools.refresh();
+ window.modeProxy=()=>nativeHeader.querySelector('[data-code-codex-owned="native-file-mode"]')?.shadowRoot.querySelector('button');`);
+ await check('Cold Preview has visible header proxy but zero-height surface and no source toolbar',`modeProxy()?.textContent==='View source'&&q('.bar').hidden&&toolRow().getBoundingClientRect().height===0&&trigger.parentElement===nativeHeader&&!q('.toggle')&&!q('.pins')`);
+ await ev(`modeProxy().click()`);await until(`!q('.bar').hidden&&!modeProxy().disabled`);
+ await check('Header proxy forwards one original action and Source owns the editing toolbar',`nativeModeActions===1&&nativeMode==='source'&&modeProxy().textContent==='View preview'&&!q('.save').hidden&&q('.save-state').textContent==='Autosave · Ctrl+S'&&field.textContent==='Keep native source draft'&&q('.wrap-state').textContent==='Word wrap on'&&field.closest('pre').dataset.overflow==='wrap'&&!document.getElementById('file-controls-fixture')`);
+ for(const attr of ['hidden','inert','aria-hidden']) {
+  await ev(`document.querySelector('[data-pierre-editor-surface]').setAttribute(${JSON.stringify(attr)},'true')`);
+  await until(`q('.bar').hidden&&!modeProxy()`);
+  await check(`Deep source ${attr} removes unavailable editing controls without a manual refresh`,`q('.bar').hidden&&field.textContent==='Keep native source draft'`);
+  await ev(`document.querySelector('[data-pierre-editor-surface]').removeAttribute(${JSON.stringify(attr)})`);
+  await until(`!q('.bar').hidden&&!!modeProxy()`);
+ }
+ await ev(`window.nativeSurface=document.querySelector('[data-pierre-editor-surface]');nativeSurface.removeAttribute('data-pierre-editor-surface')`);
+ await until(`q('.bar').hidden&&!modeProxy()`);
+ await check('Removing source ownership in place retires the Source toolbar',`q('.bar').hidden&&field.textContent==='Keep native source draft'`);
+ await ev(`nativeSurface.setAttribute('data-pierre-editor-surface','')`);
+ await until(`!q('.bar').hidden&&!!modeProxy()`);
+ await check('Restoring source ownership in place restores one valid toolbar',`document.querySelectorAll('[data-code-codex-owned="native-file-surface"]').length===1&&!q('.bar').hidden`);
+ await ev(`q('.save').click()`);
+ await check('Save now forwards native Ctrl+S and reports dispatch without claiming Saved',`saveKeys===1&&field.getRootNode().activeElement===field&&q('.save-notice').textContent.includes('Save requested')&&!q('.save-state').textContent.includes('Saved')&&field.textContent==='Keep native source draft'`);
+ await ev(`window.nativeStatus=document.createElement('div');nativeStatus.className='absolute right-4 bottom-4 z-10 flex items-center gap-1';nativeStatus.innerHTML='<div class="flex gap-px"><div class="flex items-center gap-1 px-2 text-xs leading-none text-codex-description">Saving…</div></div>';document.querySelector('#viewer').append(nativeStatus)`);
+ await until(`q('.save-state').textContent==='Saving…'&&q('.save').disabled`);
+ await check('Native save progress updates without a manual refresh',`q('.save').disabled&&q('.save-state').textContent==='Saving…'`);
+ await ev(`const state=nativeStatus.querySelector('.text-codex-description');state.classList.replace('text-codex-description','text-danger');state.textContent='Save failed'`);
+ await until(`q('.save-state').textContent==='Save failed'`);
+ await check('Native save error remains truthful and retry is available',`!q('.save').disabled&&field.textContent==='Keep native source draft'`);
+ await ev(`nativeStatus.remove();modeProxy().click()`);await until(`q('.bar').hidden&&!modeProxy().disabled`);
+ await check('Source to Preview hides toolbar without removing the qualified surface',`nativeMode==='preview'&&nativeModeActions===2&&modeProxy().textContent==='View source'&&toolRow().getBoundingClientRect().height===0&&nativeText==='Keep native source draft'`);
+ await ev(`window.wideAction=document.createElement('button');wideAction.textContent='View source';wideAction.onclick=()=>{nativeMode=nativeMode==='preview'?'source':'preview';nativeModeActions++;renderMode();wideAction.textContent=nativeMode==='preview'?'View source':'View preview';};nativeHeader.append(wideAction)`);
+ await until(`!modeProxy()`);
+ await ev(`wideAction.click()`);await until(`!q('.bar').hidden`);
+ await check('Original wide Source action shows one toolbar and preserves native wrap',`!modeProxy()&&nativeModeActions===3&&q('.wrap-state').textContent==='Word wrap on'&&field.closest('pre').dataset.overflow==='wrap'`);
+ await ev(`field.closest('pre').dataset.overflow='scroll'`);await until(`q('.wrap-state').textContent==='Word wrap off'`);
+ await check('Wrap status follows native state without changing editor layout',`field.closest('pre').dataset.overflow==='scroll'&&field.textContent===nativeText`);
+ await ev(`wideAction.click()`);await until(`q('.bar').hidden`);
+ await check('Original wide Preview action retires all source controls and keeps surface at zero height',`!modeProxy()&&nativeModeActions===4&&toolRow().getBoundingClientRect().height===0&&q('.save-notice').closest('.bar').hidden`);
+ await ev(`wideAction.remove()`);await until(`!!modeProxy()`);
+ await ev(`window.oldModeProxy=modeProxy();context={...context,threadId:'changed_fixture'};tools.refresh();oldModeProxy.click()`);
+ await check('Detached header proxy cannot open a menu in another workspace',`nativeModeActions===4&&!nativeHeader.querySelector('[data-code-codex-owned="native-file-mode"]')&&!document.getElementById('file-controls-fixture')&&!toolRow()`);
+ await ev(`tools.dispose()`);
+ // Real header shape: original inline actions mount only after native ResizeObserver gets space.
+ await ev(`context={threadId:'thread_tools_fixture',rootPath:'C:/Fixture'};
+ window.headerItem=document.createElement('div');headerItem.dataset.viewerHeaderItem='';headerItem.style.cssText='display:flex;align-items:center;gap:6px;min-width:0';
+ window.inlineGroup=document.createElement('div');inlineGroup.className='hidden items-center gap-1.5 [@container_file-header_(min-width:625px)]:flex fixture-inline-group';
+ const css=document.createElement('style');css.textContent='.fixture-inline-group{display:none}.fixture-inline-group button{height:28px;flex:none}';document.head.append(css);
+ trigger.className='[@container_file-header_(min-width:625px)]:hidden';trigger.setAttribute('aria-expanded','false');headerItem.append(inlineGroup,trigger);nativeHeader.replaceChildren(headerItem);nativeHeader.style.height='44px';
+ window.inlineSearch=document.createElement('button');inlineSearch.setAttribute('aria-label','Search in files');inlineSearch.textContent='Search';window.searchUses=0;inlineSearch.onclick=()=>{searchUses++};
+ window.inlineMode=document.createElement('button');inlineMode.textContent=nativeMode==='preview'?'View source':'View preview';inlineMode.onclick=()=>{if(nativeMode==='source')nativeText=field.textContent;nativeMode=nativeMode==='preview'?'source':'preview';nativeModeActions++;renderMode();inlineMode.textContent=nativeMode==='preview'?'View source':'View preview';};
+ window.nativeHeaderObserver=new ResizeObserver(entries=>{if(entries.some(e=>e.contentRect.width>0&&e.contentRect.height>0)&&!inlineSearch.isConnected)inlineGroup.append(inlineSearch,inlineMode);});nativeHeaderObserver.observe(inlineGroup);tools.start();`);
+ await until(`inlineSearch.isConnected&&getComputedStyle(trigger).display==='none'&&!modeProxy()`);
+ await check('Qualified native header replaces proxy and overflow with original search and mode controls',`inlineSearch.parentElement===inlineGroup&&inlineMode.parentElement===inlineGroup&&!modeProxy()&&getComputedStyle(trigger).display==='none'&&inlineMode.getBoundingClientRect().width>0&&q('.bar').hidden`);
+ await ev(`inlineSearch.click();inlineMode.click()`);await until(`!q('.bar').hidden`);
+ await check('Direct original controls retain search and source handlers without opening the popup',`searchUses===1&&nativeMode==='source'&&field.textContent===nativeText&&!document.getElementById('file-controls-fixture')&&!modeProxy()&&getComputedStyle(trigger).display==='none'`);
+ await ev(`inlineMode.click()`);await until(`q('.bar').hidden`);
+ await check('Returning to Preview keeps original direct actions and zero-height source tools',`nativeMode==='preview'&&toolRow().getBoundingClientRect().height===0&&inlineMode.textContent==='View source'&&!modeProxy()`);
+ await ev(`context={...context,threadId:'another_workspace'};tools.refresh();`);
+ await check('Workspace release restores compact native header and removes only owned controls',`getComputedStyle(inlineGroup).display==='none'&&getComputedStyle(trigger).display!=='none'&&!toolRow()&&inlineSearch.parentElement===inlineGroup&&trigger.parentElement===headerItem`);
+ await ev(`nativeHeaderObserver.disconnect();tools.dispose();`);
  report.passed=true;
 } catch(error) {report.error=String(error.stack??error);throw error;}
 finally {

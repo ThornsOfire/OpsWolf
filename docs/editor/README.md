@@ -2,7 +2,7 @@
 
 This is the longer version of the [main README](../../README.md): what the buttons do, what stays saved, and where the edges are.
 
-Current development status: **alpha.30**. Read the [migration status](migration-status.md) for implemented behavior, local checks, owner observations and unfinished work. Older-host editor controls are labelled legacy below. A feature description is not blanket native-version acceptance.
+Alpha.34 is the active, owner-accepted local build. The native file and tab controls described below are included in it; the matching portable review build is being prepared. See [migration status](migration-status.md) for the checked behavior, owner observations and pending acceptance. Older-host controls are labelled legacy.
 
 ## Getting around
 
@@ -10,7 +10,7 @@ The **OpsWolf** top menu's **Open GitHub Repository** link targets [our renamed 
 
 In alpha.26 and later, chat keeps the main pane. Files and web pages use Codex's native right-hand tabs and divider. OpsWolf reserves space for its left file tree and adds tools inside supported native file tabs. There is no E button. Use Codex's own panel and tab controls.
 
-The native-panel migration is included from alpha.26, with tree remount and Rain follow-ups through alpha.30. Local regression checks have passed; native save/reopen and broader live acceptance remain incomplete. Unknown native layouts keep their original presentation; they do not get an extra OpsWolf editor column.
+The native-panel migration began in alpha.26. Alpha.31 shares ownership across tree, drawer and routing surfaces. Unknown layouts keep Codex's original presentation. See the [current limitations](known-issues.md) for remaining acceptance limits.
 
 The native sidebar keeps its normal startup state while you browse projects. After your first chat selection by pointer or keyboard, it waits for that chat to become active and collapses once through the native toggle. Automatically restoring a chat doesn't trigger it. You can reopen it afterward; the extension won't keep snapping it shut. Manually toggling the sidebar before choosing a chat also opts out for that launch. The file explorer has independent controls.
 
@@ -34,22 +34,21 @@ The explorer footer shows the OpsWolf fork, upstream Code-Codex and attached Cod
 
 Collapsing the docked file explorer leaves a slim 18 CSS-pixel strip. Click its arrow or anywhere along the strip to reopen the tree at its saved width. In supported narrow drawer layouts, the compact arrow follows the content boundary and leaves native Home clickable, including at different zoom levels. When expanded, the narrow drawer fits the qualified content area below the native menu, even in short windows or at different zoom levels. Its visible width can shrink to fit without changing your saved width. Bounds refresh on qualified main-size changes and are released on collapse, wide layout, main replacement or disposal. Unrecognized main layouts keep the legacy fallback; native-version acceptance stays separate.
 
-The explorer’s Refresh, Collapse, Hide, and collapsed-strip expand controls, and our editor controls use rounded bubble tooltips styled after native Codex. Hover briefly or focus a control with the keyboard to show its tooltip; Escape dismisses it. Editor labels follow the current action, such as Expand/Restore and Enable/Disable wrap. Native comparison controls and document links retain their existing tooltips.
+The explorer’s Refresh, Collapse, and collapsed-strip expand controls, and our editor controls use rounded bubble tooltips styled after native Codex. Hover briefly or focus a control with the keyboard to show its tooltip; Escape dismisses it. Legacy editor labels follow the current action, such as Expand/Restore and Enable/Disable wrap. Native comparison controls and document links retain their existing tooltips.
 
-Click a file in the explorer to open it in the native right panel. Supported chat links and citations use that same destination. Files opened by Codex directly also receive tools when the selected file and panel can be identified safely.
+The file tree has no X/Hide button. Use its collapse arrow or **Hide/Show File Tree** in the OpsWolf menu.
 
-| Control | Behavior on the current native layout |
+Click a file in the explorer, or choose **Preview** in its context menu, to open it in the native right panel. Codex selects the supported source/view or preview for that format; the opening action does not force every file into Source. Supported chat links and citations use that same destination. Files opened by Codex directly also receive tools when the selected file and panel can be identified safely.
+
+| Control | Behavior in alpha.34 on a qualified native layout |
 | --- | --- |
-| Native tab and panel controls | Codex owns selection, closing, resizing and native editing |
-| Pin / Unpin | Keeps or removes a project file bookmark |
-| Pinned files | Opens a remembered path through the native right-panel route |
-| Saved file preview | Opens a read-only reader inside the file tab; closing it leaves native editing untouched |
-| Wrap preview | Wraps the auxiliary reader without changing native editor settings |
-| View retained OpsWolf draft | Shows an existing legacy session draft read-only, when one is retained |
+| Native tab strip | File, browser and Changes tabs stay in Codex's row. Crowded tabs scroll horizontally and selection or keyboard focus brings a tab into view. |
+| Right-click a native tab | **Pin to sidebar** and **Unpin from sidebar** are Codex's own tab commands. The rest of the native tab menu remains available. |
+| Close all | Where OpsWolf can identify the native menu action, the button requests **Close all tabs**. Codex owns confirmation, pinned-tab exclusion and any save prompts. Otherwise, use the original tab menu. |
+| Saved bookmarks | Explicitly opens paths from the previous OpsWolf pin list for this project. The list stays intact and native pinning remains a separate action. |
+| View retained OpsWolf draft | Displays a retained legacy session draft in a read-only view when available. |
 
-The native New Tab → Files view does not yet show this Pins bar. Full bookmark integration is unfinished. Native tab scrolling, open-tabs navigation and Close all equivalents are also pending; the old OpsWolf tab behavior does not automatically apply to native tabs.
-
-Up to 32 file bookmarks are stored per normalized project root. Existing pins survive this migration, but no longer open a second column or automatically change native tab selection. Native tabs keep their own session behavior. Pins contain filenames, not file contents or unsaved drafts.
+Up to 32 existing file bookmarks are stored per normalized project root. They contain relative paths. Opening starts only when you choose **Saved bookmarks**. The former per-file bookmark bar and dropdown are absent from the native UI.
 
 The legacy editor still retains session tabs and drafts by workspace on older hosts. On the modern host that state cannot reserve space or display a second writer. A retained dirty draft remains available through the in-app recovery view and existing Save/Discard/Cancel guards when explicitly switching files. Restarting the whole app does not preserve this in-memory recovery state.
 
@@ -57,17 +56,21 @@ Dragging an explorer file into chat supplies its absolute local path in the text
 
 ## Existing native text and Markdown tabs
 
-F58 moved file tools into Codex's native right panel. Codex owns the tabs, native file buffers and split sizing; chat keeps the main pane. A file and a web page should share that native tab strip. The ownership migration is implemented; the convenience controls and full acceptance are still incomplete.
+F58 moved file tools into Codex's native right panel. Codex owns the tabs, file buffers and split sizing. Chat keeps the main pane.
 
 The current source routes explicit tree opens, supported chat/document links and citations into native right tabs, including files that are not already open. It waits for the matching selected native panel before retiring an old OpsWolf writer. Save, Discard and Cancel protect an existing draft; a failed or unqualified native open keeps the current state and reports the problem. It does not silently open another editor column. Native file-reference chips keep their host click and keyboard behavior.
 
-Tools appear automatically in the qualified native file panel. Native editing and saving remain with Codex. The current UI does not yet expose the planned clear Save/Discard and Preview/Edit controls. An edit surviving a tab switch does not prove a disk save; save/reopen acceptance remains pending. **Saved file preview** uses OpsWolf's normal authenticated reader and installed previewers; it is a snapshot of the saved file and may differ from native unsaved changes. It reserves vertical space within that tab, leaving the native editor visible. Close and reopen the preview to read the saved file again. The reader has no Edit or Save action.
+**View source** or **View preview** stays visible on qualified file headers for formats that support both views. Wide layouts use the original button. Qualified compact layouts expose the original Search and format controls directly, wrapping them when needed. Already-open menus, unrecognized layouts and insufficient space retain the native compact menu. Codex keeps **Show changes**, split modes and its own decisions about switching views.
+
+The toolbar appears in Source. Codex autosaves eligible edits, and **Save now** requests the native save shortcut when the source field is editable. A request reports dispatch only. Codex's observed **Saving…** and **Save failed** states can be shown in the toolbar. Native close handles save or discard decisions. The toolbar reports observed native wrap state and leaves wrapping, caret movement and line layout with Codex.
+
+The ordinary **Saved file preview** button is removed. The same bounded, read-only reader remains available for recorded comparisons and retained OpsWolf draft recovery. The qualified file surface still supports Code Rain across Source and Preview, with native paint kept when Rain or its transparency support is unavailable.
 
 Cross-file heading links open their target file in the native right panel and report that heading navigation is not available yet. Citation selection is verified only where the native source exposes contiguous numbered rows; passing a line to the host alone is not proof that it navigated there.
 
 The same contained reader can display a recorded Git comparison. That patch remains read-only and is labelled separately from the current file. A file that no longer exists may have no attachable native surface; opening its comparison then reports unavailability and keeps existing tabs and drafts.
 
-Current source checks cover text-reader composition, retained drafts, deferred reads and native Changes ownership. A bounded actual-host probe verified attachment, space reservation and cleanup on one synthetic text file without changing chat width or native nodes/styles. Alpha.30 is active on the owner's setup. Installed previewers across file types, native save/reopen and the complete mixed browser/file matrix still need live acceptance.
+Source fixtures cover the first-open Home transition, file controls, tab scrolling and commands, retained drafts, read-only readers, native Changes and Rain backing. Live save-to-disk and reopen, native close confirmation and the mixed file/browser matrix remain separate detailed checks; owner acceptance of the local build does not establish recipient portable acceptance.
 
 The left file tree reserves its own space; Codex sizes chat and the right panel within the remainder. See [native capability evidence and limits](native-capability-research.md#native-right-panel-ownership-november-24-2026) for what has been verified on the current host.
 

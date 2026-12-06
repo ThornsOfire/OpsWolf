@@ -21,6 +21,7 @@ export interface PreviewRequestsControllerPorts {
   readonly previewView: (tab: PreviewTab,preview: NormalizedPreview) => MainPreviewFileView;
   readonly connected: boolean;
   readonly dismissed: boolean;
+  readonly blocksLegacyLayout?: boolean;
   readonly previewSessionRevision: number;
   readonly mainPreview: CodeCodexMainPreviewElement|undefined;
   readonly mainPreviewSurface: HTMLElement|undefined;
@@ -249,6 +250,7 @@ export class PreviewRequestsController {
   ): boolean {
     return this.host.connected&&
       !this.host.dismissed&&
+      !this.host.blocksLegacyLayout&&
       this.host.session.matches(bridge,context,generation)&&
       this.host.previewSessionRevision===sessionRevision&&
       tab.instanceId===instanceId&&

@@ -1,6 +1,6 @@
 # Native-panel migration status
 
-Updated November 25, 2026. Local development build: **OpsWolf 0.1.0-alpha.30**, based on Code-Codex v0.6.0. This describes the reviewed development source and bounded owner observations. A matching alpha.30 portable package is planned for publication. Its artifact identity and download will be recorded after packaging; local acceptance does not establish universal Codex compatibility.
+Updated December 6, 2026. **OpsWolf 0.1.0-alpha.34** is active locally on Codex 26.1201.5006.0. The owner accepted the current local build for publication after observing tree opening and tab behavior. The detailed live matrix remains incomplete. The hosted CI run and portable artifact are in preparation.
 
 ## What changed
 
@@ -10,15 +10,26 @@ Recent Codex layouts added native file tabs and editing. The former OpsWolf edit
 | --- | --- |
 | Main pane | Chat stays visible; file opens target the right panel |
 | Right split, tabs, native buffers and saves | Codex owns them and their original handlers |
-| Left explorer | OpsWolf reserves its own space and releases it when collapsed |
-| Qualified native file panels | OpsWolf adds a tools row, bookmarks and optional read-only saved-file reader |
+| Left explorer | OpsWolf reserves its own space and releases it when collapsed. The tree's X is removed. Use the collapse arrow or the OpsWolf menu's Hide/Show File Tree command. |
+| Qualified native file panels | Original View source/View preview actions in qualified dual-mode file headers. An editable Source toolbar requests native saves, reports observable autosave and errors, and displays native wrap state. The file surface supports Rain and read-only recovery/comparison views. |
+| Qualified native right tab strip | Horizontal scrolling and active-tab reveal, qualified access to native Close all, and explicit opening of saved OpsWolf bookmarks. Codex handles pinning, close confirmation and save prompts. |
 | Native Changes | Native layout retained; supported review enhancements stay in place |
-| Old editor/session state | Retained for legacy hosts and guarded draft recovery; no second writer on modern layouts |
+| Old editor/session state | Retained for guarded draft recovery; standalone admission requires affirmative legacy host qualification |
 | Unknown layouts | Preserve native presentation rather than guessing ownership |
 
 Explicit supported tree, chat, document and citation opens use the native right-panel route. Acceptance of the matching native panel, rather than a dispatch response alone, controls retirement of an old OpsWolf draft. The E button is removed. See [architecture](architecture.md) and the [user guide](README.md).
 
+Alpha.33 exposed the original Search and Source/Preview actions in qualified file headers. The redundant menu trigger is suppressed only once the original controls are usable. Open popups and unsupported or cramped layouts retain native access. The wrap label reports native state. A supported wrap toggle is still pending.
+
+Alpha.34 discovers the right-panel action modules in the installed host's `webview.asar`. The launcher uses legacy `app.asar` when the split archive is absent. File clicks, double-clicks and context-menu Preview keep Codex's native format selection.
+
 ## What has been checked
+
+Alpha.34 passed all 81 qualification gates, including 51 fresh runs and 30 verified retained passes, with no waivers. The native suite reported 501 passed, zero failed and 24 inherited ignores. The local receipts are filed under `Reviews/2026-12-06-alpha34`.
+
+After restart, the owner reported that tree opens and tabs work. In the earlier observation, a `.cmd` file was selected, tree loading was still shown, and the file controls were absent. In the later observation, a Markdown file in Source showed **View preview**, **Save now** and **Word wrap on** after loading had cleared. Whether attachment timing, file format or another context change explains the difference remains unproven. No same-file transition or alpha.34 saved-byte round trip was verified.
+
+Earlier migration evidence follows.
 
 The deferred alpha.30 regression run passed 73 gates. Two unchanged UI/native build gates reused the earlier matching build evidence, for 75 passing dispositions. The native suite reported 499 passed, zero failed and 24 inherited ignores. A Rain fixture's own inline-style mutation caused a strict ownership assertion to fail; its setup now uses topology-scoped CSS, preserving every assertion. All 17 checks in that fixture pass. No product change was needed for that correction.
 
@@ -26,17 +37,19 @@ These local checks cover routing, ownership, retained drafts, layouts, readers, 
 
 Owner observations confirm that native sidebar toggling no longer loses tree reservation, Rain can enable again after the inactive-owner repair, several background changes no longer get stuck, and supported file opacity looks right in alpha.30. These observations are bounded to the tested setup. Native edit persistence across a tab switch was observed; that is not verified save-to-disk/reopen behavior.
 
+Alpha.31 passed 76 qualification gates. A bounded live check confirmed that a tree file opens on the native right while chat remains in main, and one native sidebar cycle preserves separate space. Source fixtures for the new workflow exercise Home remount, native mode/save dispatch, overflowing mixed tabs, native-menu qualification and Rain. The installed host probe observed native autosave reaching disk on one disposable file and surviving mode changes plus close/reopen. That earlier probe leaves failure/conflict paths, current-build save/reopen and native bulk close/cancel behavior as separate checks.
+
 ## What remains
 
-- Clarify native save behavior and provide visible save state and appropriate Save/Discard controls. Keep Codex as the writer; do not infer saved state from tab persistence.
-- Expose Preview/Edit and useful file-menu actions in an understandable toolbar, preserving native Show changes.
-- Restore usable crowded-tab scrolling, an open-tabs list and Close all/others/right with verified dirty-state safeguards.
-- Integrate project Pins with the native New Tab → Files view and check bookmark behavior across entry points.
-- Reassess the extra Saved file preview once native file controls are clear; it currently reads disk and cannot represent unsaved native text.
-- Complete Rain transparency for New Tab and Changes. Other-theme transparency remains deferred.
-- Finish native save/reopen, mixed file/browser, installed-preview and broader layout acceptance. Improve obsolete code/tests/docs in bounded passes while retaining valid compatibility and draft protections.
+The December 1 [pane ownership and cleanup plan](native-pane-ownership-plan.md) addresses reproduced drawer qualification and legacy visibility gaps with the shared owner and safe Hide. The original intermittent trigger remains unverified.
 
-These are backlog items, not shipped features. No timetable or upstream UI roadmap is assumed. Codex updates can still change the interfaces these adapters qualify.
+- Complete live first-open, narrow and wide file modes, native save/reopen, mixed file/browser tabs, close confirmation and save/cancel, native pin handling and explicit bookmark opening on the installed build. See the [workflow acceptance matrix](native-editor-workflow-plan.md#acceptance-matrix).
+- Verify a supported native Source wrap-off action before offering a toggle. The current Source toolbar reports observed wrap state and preserves native geometry.
+- Verify installed previewers in supported read-only paths. Keep historical patches and retained drafts distinct from the live Codex buffer.
+- Check Rain across modes at first open. New Tab, Changes and other-theme transparency remain separate.
+- Retain valid legacy draft and save protections while auditing old code and fixtures.
+
+Codex updates can change the controls and layout these adapters qualify.
 
 ## Delivery and maintenance
 

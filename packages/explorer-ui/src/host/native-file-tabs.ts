@@ -7,34 +7,48 @@ type NativeFileContext = Pick<ExplorerContext, 'rootPath' | 'threadId'>;
 const tabSelector = '[data-app-shell-tab-controller="right"][data-tab-id]';
 const panelSelector = '[role="tabpanel"][data-app-shell-tab-panel-controller="right"][data-tab-id]';
 const localFileId = /^(file|text-editor|artifact):local:(.+)$/;
+const sharedFrame = '[data-app-shell-shared-local-frame]';
+const unavailable = '[data-app-shell-active-page="false"],[hidden],[inert],[aria-hidden="true"]';
 
-/** The docked tree is a sibling of the native workspace, not its descendant.
- * Resolve that bounded placement only; never search the document by chat ID. */
-export function qualifiedNativeFileFrame(host: HTMLElement, context: NativeFileContext | undefined): HTMLElement | undefined {
-  const selector = '[data-app-shell-shared-local-frame]';
-  if (!host.isConnected || !context?.rootPath || host.closest('[data-app-shell-active-page="false"]')) return;
-  let frame = host.closest<HTMLElement>(selector);
-  if (!frame) {
-    if (!host.matches('[data-code-codex-owned="true"][data-placement="inline"][data-mount-strategy="known:workspace-row"]')) return;
-    const workspace = host.nextElementSibling;
-    if (!(workspace instanceof HTMLElement)) return;
-    const mains = activePageElements(workspace, MAIN_SURFACE_SELECTOR);
-    if (mains.length !== 1) return;
-    const placement = qualifiedEditorWorkspace(mains[0]!, host.ownerDocument);
-    if (!placement || placement.row !== host.parentElement || placement.workspace !== workspace) return;
-    const frames = [...(workspace.matches(selector) ? [workspace] : []), ...activePageElements<HTMLElement>(workspace, selector)]
-      .filter(candidate => !candidate.closest('[data-app-shell-active-page="false"]'));
-    if (frames.length !== 1 || !frames[0]!.contains(mains[0]!)) return;
-    frame = frames[0]!;
-  }
-  if (frame.closest('[data-app-shell-active-page="false"]') || activePageElements(frame, selector).length ||
-      annotationConsensusThreadId(frame, true) !== context.threadId) return;
-  return frame;
+function frameInWorkspace(workspace: Element, main: Element): HTMLElement | undefined {
+  const frames = [...(workspace.matches(sharedFrame) ? [workspace] : []),
+    ...activePageElements(workspace, sharedFrame)].filter(candidate => !candidate.closest(unavailable));
+  const frame = frames.length === 1 ? frames[0] : undefined;
+  return frame instanceof HTMLElement && frame.contains(main) ? frame : undefined;
 }
 
-/** Modern shared frames keep native file-reference actions under Codex's owner. */
-export function hasNativeFileTabHost(host: HTMLElement, context: NativeFileContext | undefined): boolean {
-  return !!qualifiedNativeFileFrame(host, context);
+/** The docked tree is a sibling of the native workspace, not its descendant.
+ * A body drawer can instead use the exact main supplied by composition.
+ * Never discover a fallback frame by searching the document by chat ID. */
+export function qualifiedNativeFileFrame(host: HTMLElement, context: NativeFileContext | undefined, main?: HTMLElement): HTMLElement | undefined {
+  if (!host.isConnected || !context?.rootPath || host.closest('[data-app-shell-active-page="false"]')) return;
+  const document = host.ownerDocument;
+  if (main) {
+    if (main.ownerDocument !== document || !main.isConnected || main.closest(unavailable) ||
+      !main.getClientRects().length || getComputedStyle(main).visibility !== 'visible') return;
+    const mains = activePageElements(document, MAIN_SURFACE_SELECTOR);
+    if (mains.length !== 1 || mains[0] !== main) return;
+  }
+  let frame = host.closest<HTMLElement>(sharedFrame) ?? undefined;
+  if (!frame) {
+    if (main && host.parentElement === document.body && host.matches('[data-code-codex-owned="true"][data-placement="drawer"]')) {
+      const placement = qualifiedEditorWorkspace(main, document);
+      if (placement) frame = frameInWorkspace(placement.workspace, main);
+    } else {
+      if (!host.matches('[data-code-codex-owned="true"][data-placement="inline"][data-mount-strategy="known:workspace-row"]')) return;
+      const workspace = host.nextElementSibling;
+      if (!(workspace instanceof HTMLElement)) return;
+      const mains = activePageElements(workspace, MAIN_SURFACE_SELECTOR);
+      const siblingMain = mains.length === 1 ? mains[0] : undefined;
+      if (!siblingMain || (main && main !== siblingMain)) return;
+      const placement = qualifiedEditorWorkspace(siblingMain, document);
+      if (!placement || placement.row !== host.parentElement || placement.workspace !== workspace) return;
+      frame = frameInWorkspace(workspace, siblingMain);
+    }
+  }
+  if (!frame || (main && !frame.contains(main)) || frame.closest(unavailable) || activePageElements(frame, sharedFrame).length ||
+      annotationConsensusThreadId(frame, true) !== context.threadId) return;
+  return frame;
 }
 
 function rendered(element: HTMLElement): boolean {
@@ -43,9 +57,14 @@ function rendered(element: HTMLElement): boolean {
 }
 
 /** Resolve each time: native tab nodes may be replaced independently of the file. */
-export function existingNativeFileTab(host: HTMLElement, context: NativeFileContext | undefined, relativePath: string): HTMLButtonElement | undefined {
-  const frame = qualifiedNativeFileFrame(host, context);
-  if (!frame || !context || !relativePath || /^(?:[\\/]|[a-z]:)/i.test(relativePath)) return;
+export function existingNativeFileTab(host: HTMLElement, context: NativeFileContext | undefined, relativePath: string, main?: HTMLElement): HTMLButtonElement | undefined {
+  const frame = qualifiedNativeFileFrame(host, context, main);
+  if (!frame || !context) return;
+  return fileButton(frame, context, relativePath);
+}
+
+function fileButton(frame: HTMLElement, context: NativeFileContext, relativePath: string): HTMLButtonElement | undefined {
+  if (!relativePath || /^(?:[\\/]|[a-z]:)/i.test(relativePath)) return;
   const path = citationRelativePath(context.rootPath.replace(/[\\/]+$/, '') + '/' + relativePath, context.rootPath);
   if (!path) return;
   const windows = /^\/?[a-z]:[\\/]/i.test(context.rootPath);
@@ -65,8 +84,8 @@ export function existingNativeFileTab(host: HTMLElement, context: NativeFileCont
 
 /** A click can switch the tab before Codex mounts its panel. Never pair a
  * newly selected button with the previous file's buffer. */
-export function selectedNativeFileTab(host: HTMLElement, context: NativeFileContext | undefined, requestedPath?: string) {
-  const frame = qualifiedNativeFileFrame(host, context);
+export function selectedNativeFileTab(host: HTMLElement, context: NativeFileContext | undefined, requestedPath?: string, main?: HTMLElement) {
+  const frame = qualifiedNativeFileFrame(host, context, main);
   if (!frame || !context) return;
   const selected = activePageElements<HTMLElement>(frame, tabSelector).filter(tab => rendered(tab) &&
     (tab.matches('[aria-selected="true"]') || tab.querySelector('button[aria-selected="true"]')));
@@ -77,7 +96,7 @@ export function selectedNativeFileTab(host: HTMLElement, context: NativeFileCont
   if (!match) return;
   const path = citationRelativePath(match[2]!, context.rootPath);
   if (!path) return;
-  const button = existingNativeFileTab(host, context, requestedPath ?? path);
+  const button = fileButton(frame, context, requestedPath ?? path);
   if (!button || button.closest(tabSelector) !== tab) return;
   const panels = activePageElements<HTMLElement>(frame, panelSelector).filter(rendered);
   const panel = panels.length === 1 && panels[0]!.dataset.tabId === id ? panels[0] : undefined;
@@ -85,8 +104,8 @@ export function selectedNativeFileTab(host: HTMLElement, context: NativeFileCont
 }
 
 /** Select only an existing native tab, without creating, closing or moving it. */
-export function selectExistingNativeFileTab(host: HTMLElement, context: NativeFileContext | undefined, relativePath: string): boolean {
-  const button = existingNativeFileTab(host, context, relativePath);
+export function selectExistingNativeFileTab(host: HTMLElement, context: NativeFileContext | undefined, relativePath: string, main?: HTMLElement): boolean {
+  const button = existingNativeFileTab(host, context, relativePath, main);
   if (!button) return false;
   button.click();
   return true;

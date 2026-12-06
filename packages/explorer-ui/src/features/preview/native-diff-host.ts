@@ -3,10 +3,10 @@ import {annotationConsensusThreadId} from '../../adapters/codex-26.715';
 import {NativeDiffFiles} from './native-diff-files';
 import {NativeDiffSections} from './native-diff-sections';
 import type {ReviewRevisions} from '../workspace/native-review-revisions';
-import {qualifiedNativeFileFrame} from '../../host/native-file-tabs';
 import {NativePanelOwner} from './native-panel-owner';
 export interface NativeDiffHostPorts {
  readonly element:HTMLElement;
+ readonly layoutOwner?:NativePanelOwner;
  readonly context:ExplorerContext|undefined;
  readonly enabled:boolean;
  readonly hasTab:()=>boolean;
@@ -46,13 +46,13 @@ export class NativeDiffHost {
  private readonly nativeOwner:NativePanelOwner;
  private modern=false;
  constructor(private readonly ports:NativeDiffHostPorts){
-  this.nativeOwner=new NativePanelOwner(ports.element);
+  this.nativeOwner=ports.layoutOwner??new NativePanelOwner(ports.element);
   const owner=this;
   const enhancements={
    get context(){return ports.context;},get enabled(){return ports.enabled;},
    openFile:(path:string)=>ports.openFile(path),announce:(message:string)=>ports.announce(message),
    readRevisions:(since?:string|null)=>ports.readRevisions(since),
-   qualifyPanel:(panel:HTMLElement)=>owner.nativeOwner.usesNativeLayout()?owner.modernPanel()===panel:undefined,
+   qualifyPanel:(panel:HTMLElement)=>owner.nativeOwner.blocksLegacyLayout(owner.ports.context)?owner.modernPanel()===panel:undefined,
   };
   this.files=new NativeDiffFiles(enhancements);this.sections=new NativeDiffSections(enhancements);
  }
@@ -76,7 +76,7 @@ export class NativeDiffHost {
   return buttons.length===1?buttons[0]:undefined;
  }
  private onWrap=(event:Event):void=>{
-  if(this.nativeOwner.usesNativeLayout())return;
+  if(this.nativeOwner.blocksLegacyLayout(this.ports.context))return;
   if(event.target!==this.ports.preview()||!this.currentKey()||this.currentKey()!==this.key||!this.ports.target()||!this.panel||annotationConsensusThreadId(this.panel.closest('[data-app-shell-active-page="true"]')??this.ports.element.ownerDocument,true)!==this.ports.context?.threadId)return;
   const enabled=(event as CustomEvent<{enabled?:unknown}>).detail?.enabled,button=this.wrapButton();
   if(typeof enabled==='boolean'&&button&&(button.getAttribute('aria-pressed')==='true')!==enabled)button.click();
@@ -86,7 +86,7 @@ export class NativeDiffHost {
   return [...this.ports.element.ownerDocument.querySelectorAll<T>(selector)].find(e=>!e.closest('[data-app-shell-active-page="false"]'));
  }
  private onClick=(event:MouseEvent):void=>{
-  if(this.nativeOwner.usesNativeLayout())return;
+  if(this.nativeOwner.blocksLegacyLayout(this.ports.context))return;
   if(event.button!==0||event.ctrlKey||event.metaKey||event.altKey||!this.currentKey())return;
   const button=event.composedPath().find((n):n is HTMLButtonElement=>n instanceof HTMLButtonElement);if(!button)return;
   const live=/^\d+ files? changed$/.test(button.querySelector(':scope > .truncate-text')?.textContent?.trim()??'');
@@ -102,7 +102,7 @@ export class NativeDiffHost {
   this.panel=undefined;this.aside=undefined;this.threadId='';
  }
  private refresh():void {
-  const modern=this.nativeOwner.usesNativeLayout();
+  const modern=this.nativeOwner.blocksLegacyLayout(this.ports.context);
   if(modern!==this.modern){this.release();this.modern=modern;this.attempted=undefined;this.requested=false;}
   const key=this.currentKey();if(key!==this.key){this.release();this.key=key;this.attempted=undefined;this.requested=false;}
   if(!key)return;
@@ -170,7 +170,7 @@ export class NativeDiffHost {
  /** The modern host owns all layout and tab actions, even when qualification
   * fails. Never recover an unknown modern surface through legacy geometry. */
  private modernPanel():HTMLElement|undefined {
-  const frame=qualifiedNativeFileFrame(this.ports.element,this.ports.context);
+  const frame=this.nativeOwner.frame(this.ports.context);
   if(!this.currentKey()||!frame)return;
   const visible=(node:HTMLElement)=>!node.closest('[data-app-shell-active-page="false"],[hidden],[aria-hidden="true"],[inert],[data-code-codex-owned]')&&
    node.getClientRects().length>0&&getComputedStyle(node).visibility==='visible';
