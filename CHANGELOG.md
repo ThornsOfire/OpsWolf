@@ -82,6 +82,8 @@ This initial record was reconstructed from the fork's commits and checked implem
 
 ### Changed
 
+- CI uses reviewed, commit-pinned checkout, Node setup and artifact upload Actions with Node 24 runtimes, replacing the deprecated Node 20 declarations. Build Node versions, read-only permissions and portable artifact contents remain unchanged.
+
 - Code Rain draws the background and startup effect in dedicated workers. Stop Blend and Save use the worker's confirmed settings.
 
 - A different renderer build now waits for a fresh app session, preserving the existing document owner and unsaved drafts. Same-build reconnect remains supported. In-app Restart and its hidden worker entry are held until they can preserve the selected OpsWolf launcher and profile; use the reviewed launcher after closing normally.

@@ -34,6 +34,8 @@ For the full native/UI build, use `scripts/build.ps1 -Configuration Release` fro
 
 See the [three-tier testing plan](testing.md) for the portable fast-source runner, read-only post-restart reporting, evidence/skip semantics and later CI/clean-install gates. Existing focused checks below remain authoritative for their boundaries.
 
+GitHub Actions run on Node 24 and are pinned to reviewed release commits, with version comments for maintenance. The Action runtime is separate from the Node version selected for build/test commands. When updating these pins, review runner requirements, credential storage, cache defaults and artifact archive behavior; verify all three hosted workflows before treating the update as CI-qualified.
+
 ## Choose checks for what changed
 
 Before building, run `node scripts/check-version.mjs`. Fork metadata lives in `cursadex-version.json`; upstream package/plugin identity remains separate. The current-UI fixture also checks both footer labels, narrow widths and the unchanged upstream update-check action. Follow [version handoff rules](versioning.md).
