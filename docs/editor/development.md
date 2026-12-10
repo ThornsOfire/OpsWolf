@@ -42,7 +42,7 @@ These commands run from the repository root after UI dependencies are installed.
 
 | Change | Focused check |
 | --- | --- |
-| Shared headless-browser startup, port-file readiness and cleanup | `node --test scripts/test-browser-fixture.mjs`; `node scripts/test-login-startup.mjs` for the real Chrome/menu consumer |
+| Shared headless-browser startup, port-file readiness and cleanup | `node --test scripts/test-browser-fixture.mjs`; `node scripts/test-clear-changes.mjs` and `node scripts/test-editor-refresh.mjs` for the affected CI consumers; `node scripts/test-login-startup.mjs` for the real Chrome/menu consumer |
 | Upstream update review, native install denial, connection-bound policy, keyboard and narrow layout | `node scripts/test-update-policy.mjs`; native `cargo test --offline --locked -p code-codex --bin code-codex update_ -- --test-threads=1`; see [manual updates](manual-updates.md) |
 | Shared semantic palettes, host theme changes, custom hooks, contrast and forced-color editing | `node scripts/test-appearance.mjs`; see [appearance contract](appearance.md); also editor, tooltips and background-surface fixtures |
 | Owned settings, legacy preference migration, reset boundaries, modal focus and persistence failures | `node scripts/test-preferences.mjs`; see [settings and scope](settings.md); also editor-pane, minimap, typing, sidebar and menu fixtures |
@@ -93,7 +93,7 @@ These commands run from the repository root after UI dependencies are installed.
 
 Native media version tokens bind file identity, size and modification metadata; they are not full-content hashes. A same-size in-place write with unchanged observable metadata is not guaranteed to produce a new token. Stale-resource fixtures must establish a distinct modification time explicitly and verify that setup, rather than assume a rapid write advances the filesystem clock.
 
-Browser checks launch their own headless Chrome with a temporary profile and loopback fixture server. Chrome is expected at its default Windows installation path. The fixture closes its own browser; it must not close the user's Codex, another agent, or a personal browser profile. Some tests write ignored reports/screenshots into `artifacts/`.
+Browser checks launch their own headless Chrome with a temporary profile and loopback fixture server. Chrome is expected at its default Windows installation path. The fixture closes its own browser; it must not close the user's Codex, another agent, or a personal browser profile. Some tests write ignored reports/screenshots into `artifacts/`. DevTools target discovery has a three-second total budget, including request/body timeouts and polling. It retries only its own timed-out requests and specific loopback connection races; HTTP failures, malformed responses and invalid targets remain failures. Startup diagnostics separate discovery attempts from document readiness so a fixture setup failure cannot be mistaken for a product assertion result.
 
 `test-complete-text.mjs` optionally accepts `CODE_CODEX_COMPLETE_TEXT_FIXTURE` for a local document. Its normal fixture is synthetic; use that by default so the check is reproducible and doesn't depend on private files.
 

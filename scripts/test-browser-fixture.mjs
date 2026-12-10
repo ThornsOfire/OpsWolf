@@ -115,6 +115,12 @@ test('startup races and readiness failures preserve bounded evidence and cleanup
   const fixtureUrl = 'http://127.0.0.1:41234/case';
   const endpoint = 'ws://127.0.0.1:41235/devtools/page/synthetic-page';
   const methods = [];
+  const target = {
+    id: 'synthetic-page', type: 'page', url: fixtureUrl, webSocketDebuggerUrl: endpoint,
+  };
+  let discover = () => Response.json([target]);
+  let socketOpens = 0;
+  let proxyPort;
   let profile;
   let child;
   let evaluations = 0;
@@ -135,16 +141,16 @@ test('startup races and readiness failures preserve bounded evidence and cleanup
     });
     if (ready) child.stderr.write('Unclassified synthetic output');
     profile = args.find(arg => arg.startsWith('--user-data-dir=')).slice('--user-data-dir='.length);
+    proxyPort = Number(args.find(arg => arg.startsWith('--proxy-server=http://127.0.0.1:')).split(':').at(-1));
     writeFileSync(join(profile, 'DevToolsActivePort'), '41235\n');
     return child;
   });
   syncBuiltinESMExports();
   t.mock.method(Date, 'now', () => wallTime() + elapsed);
-  t.mock.method(globalThis, 'fetch', async url => {
+  t.mock.method(globalThis, 'fetch', async (url, {redirect, signal}) => {
     assert.equal(url, 'http://127.0.0.1:41235/json/list');
-    return Response.json([{
-      id: 'synthetic-page', type: 'page', url: fixtureUrl, webSocketDebuggerUrl: endpoint,
-    }]);
+    assert.equal(redirect, 'error');
+    return discover(signal);
   });
   class SyntheticWebSocket extends EventTarget {
     static OPEN = 1;
@@ -153,6 +159,7 @@ test('startup races and readiness failures preserve bounded evidence and cleanup
     constructor(url) {
       super();
       assert.equal(url, endpoint);
+      socketOpens++;
       queueMicrotask(() => {
         this.readyState = SyntheticWebSocket.OPEN;
         this.dispatchEvent(new Event('open'));
@@ -222,6 +229,7 @@ test('startup races and readiness failures preserve bounded evidence and cleanup
       assert.deepEqual(diagnostics, {
         stage: 'document-readiness',
         proxy: {expectedOrigin: 0, other: 0},
+        discovery: {attempts: 1, lastRetry: null, endedBy: 'target-advertised'},
         readiness: {
           attempts: 2,
           lastObservation: {matchesExpectedUrl: false, readyState: 'complete', location: 'blank'},
@@ -343,6 +351,146 @@ test('startup races and readiness failures preserve bounded evidence and cleanup
       fastPoll.mock.restore();
       syncBuiltinESMExports();
     }
+
+    await t.test('DevTools target discovery stays within its startup budget', async t => {
+      const schedule = globalThis.setTimeout;
+      let now;
+      let requests;
+      let openedBefore;
+      let cleanupStartedAt;
+      const timers = new WeakMap();
+      t.mock.method(performance, 'now', () => now);
+      t.mock.method(AbortSignal, 'timeout', ms => {
+        const controller = new AbortController();
+        timers.set(controller.signal, {controller, ms});
+        return controller.signal;
+      });
+      t.mock.method(globalThis, 'setTimeout', (fn, ms, ...args) => {
+        if (ms > 50) return schedule(fn, ms, ...args);
+        return schedule(() => {
+          now += ms;
+          fn(...args);
+        }, 0);
+      });
+      const connectError = code => new TypeError('Synthetic transport failure', {cause: Object.assign(
+        Error('Synthetic transport detail'), {code},
+      )});
+      const expire = signal => {
+        const {controller, ms} = timers.get(signal);
+        now += ms;
+        controller.abort(new DOMException('Synthetic timeout detail', 'TimeoutError'));
+        throw signal.reason;
+      };
+      const exit = () => {
+        child.exitCode = 9;
+        child.emit('exit', 9, null);
+        child.stderr.end();
+      };
+      const prepare = response => {
+        now = 0;
+        requests = [];
+        openedBefore = socketOpens;
+        discover = signal => {
+          requests.push({at: now, timeout: timers.get(signal).ms});
+          return response(signal, requests.length);
+        };
+      };
+      const assertCleanFailure = async (expected, endedBy, lastRetry = null) => {
+        await assert.rejects(launchFixture(fixtureUrl), error => {
+          assert.match(error.message, expected);
+          const evidence = error.fixtureDiagnostics;
+          assert.equal(evidence.stage, 'target-discovery');
+          assert.deepEqual(evidence.discovery, {attempts: requests.length, lastRetry, endedBy});
+          assert.equal(evidence.cleanup, 'complete');
+          assert.equal(evidence.child.timingMs.targetAdvertised, null);
+          cleanupStartedAt = evidence.child.timingMs.cleanupStart;
+          assert.equal(evidence.readiness.attempts, 0);
+          return true;
+        });
+        assert.equal(socketOpens, openedBefore);
+        assert.ok(!existsSync(profile));
+        await assert.rejects(requestThroughProxy(proxyPort, 'GET', '/'), {code: 'ECONNREFUSED'});
+      };
+
+      for (const [label, firstResponse] of [
+        ['timeout awaiting headers', expire],
+        ['timeout while reading JSON body', signal => ({ok: true, json: () => expire(signal)})],
+        ['connection refused', () => { throw connectError('ECONNREFUSED'); }],
+        ['connection reset', () => { throw connectError('ECONNRESET'); }],
+        ['peer socket closed', () => { throw connectError('UND_ERR_SOCKET'); }],
+        ['page not advertised', () => Response.json([{type: 'page', url: 'about:blank'}])],
+      ]) await t.test('recovers after ' + label, async () => {
+        prepare((signal, attempt) => attempt === 1 ? firstResponse(signal) : Response.json([target]));
+        const browser = await launchFixture(fixtureUrl);
+        try {
+          const after = label.startsWith('timeout') ? 1_050 : 50;
+          assert.deepEqual(requests, [{at: 0, timeout: 1000}, {at: after, timeout: 1000}]);
+          assert.deepEqual(browser.diagnostics().discovery, {
+            attempts: 2,
+            lastRetry: label.startsWith('timeout') ? 'timeout' :
+              label === 'page not advertised' ? 'page-not-advertised' : 'connection-race',
+            endedBy: 'target-advertised',
+          });
+          assert.equal(socketOpens, openedBefore + 1);
+        } finally {
+          await browser.close();
+        }
+        assert.equal(browser.diagnostics().cleanup, 'complete');
+        assert.ok(!existsSync(profile));
+      });
+
+      await t.test('exhausts only the remaining budget', async () => {
+        prepare(expire);
+        await assertCleanFailure(/fixture page was not advertised/, 'deadline', 'timeout');
+        assert.deepEqual(requests, [
+          {at: 0, timeout: 1000}, {at: 1050, timeout: 1000}, {at: 2100, timeout: 900},
+        ]);
+      });
+
+      await t.test('does not poll past the deadline or accept a late target', async () => {
+        prepare(() => {
+          now = 2_975;
+          return Response.json([]);
+        });
+        await assertCleanFailure(/fixture page was not advertised/, 'deadline', 'page-not-advertised');
+        assert.deepEqual(requests, [{at: 0, timeout: 1000}]);
+        // The next clock sample is cleanupStart, before cleanup delays.
+        assert.equal(cleanupStartedAt, 3_000);
+
+        prepare(() => ({ok: true, json() {
+          now = 3_000;
+          return [target];
+        }}));
+        await assertCleanFailure(/fixture page was not advertised/, 'deadline');
+        assert.deepEqual(requests, [{at: 0, timeout: 1000}]);
+      });
+
+      for (const [label, response, expected] of [
+        ['non-ok response', () => ({ok: false, json() { assert.fail('Non-ok body read'); }}), /target discovery failed/],
+        ['malformed JSON', () => new Response('[', {status: 200}), /JSON/],
+        ['non-array JSON', () => Response.json({error: 'synthetic'}), /not a function|Invalid.*target/i],
+        ['invalid target origin', () => Response.json([{...target, webSocketDebuggerUrl: 'ws://127.0.0.1:41236/devtools/page/synthetic-page'}]), /Invalid fixture DevTools target/],
+        ['target identity mismatch', () => Response.json([{...target, id: 'wrong'}]), /Invalid fixture DevTools target/],
+        ['connection access denied', () => { throw connectError('EACCES'); }, /Synthetic transport failure/],
+        ['redirect rejected', () => { throw new TypeError('Synthetic redirect rejection', {cause: Error('unexpected redirect')}); }, /Synthetic redirect rejection/],
+        ['unowned timeout', () => { throw new DOMException('Synthetic unrelated abort', 'TimeoutError'); }, /Synthetic unrelated abort/],
+      ]) await t.test('does not retry ' + label, async () => {
+        prepare(response);
+        await assertCleanFailure(expected, /target origin|identity mismatch/.test(label) ? 'invalid-target' : 'error');
+        assert.equal(requests.length, 1);
+      });
+
+      for (const [label, response] of [
+        ['while timing out', signal => { exit(); return expire(signal); }],
+        ['before accepting the JSON body', () => ({ok: true, json() { exit(); return [target]; }})],
+      ]) await t.test('stops on child exit ' + label, async () => {
+        prepare(response);
+        await assertCleanFailure(/Fixture Chrome exited during target discovery/, 'child-exit',
+          label === 'while timing out' ? 'timeout' : null);
+        assert.equal(requests.length, 1);
+        assert.equal(child.exitCode, 9);
+      });
+    });
   } finally {
     globalThis.WebSocket = originalWebSocket;
     spawn.mock.restore();

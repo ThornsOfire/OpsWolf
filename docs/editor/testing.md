@@ -4,7 +4,7 @@ We need a quick way to catch mistakes, a proper check before publishing, and a d
 
 ## Latest local regression checkpoint
 
-On December 6, 2026, alpha.34 passed all 81 local qualification gates, with 51 fresh runs, 30 verified retained passes and no waivers. The native suite reported 501 passed, zero failed and 24 inherited ignores. The local qualification receipt is filed under `Reviews/2026-12-06-alpha34`. Hosted CI and the portable artifact are pending. The owner accepted the current local build for publication. Clean-install, first-recipient and detailed live checks including an alpha.34 save/reopen round trip remain separate. See [migration status](migration-status.md).
+On December 6, 2026, alpha.34 passed all 81 local qualification gates, with 51 fresh runs, 30 verified retained passes and no waivers. The native suite reported 501 passed, zero failed and 24 inherited ignores. The local qualification receipt is filed under `Reviews/2026-12-06-alpha34`. The hosted portable build completed, but the contracts job failed on both attempts while discovering the fixture Chrome target, before the affected browser assertions ran. Native protocol and startup recovery jobs passed. The portable artifact existing does not mean all hosted checks passed; the browser-startup correction requires a new hosted result before release promotion. The owner accepted the current local build for publication. Clean-install, first-recipient and detailed live checks including an alpha.34 save/reopen round trip remain separate. See [migration status](migration-status.md).
 
 Keep valid legacy and shared draft/save tests during the next cleanup. Review behavior and consumers before retiring them; test redesign follows the agreed workflow changes.
 

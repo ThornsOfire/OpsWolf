@@ -144,6 +144,7 @@ export async function launchFixture(url) {
   const diagnostics = {
     stage: 'proxy-listen',
     proxy: {expectedOrigin: 0, other: 0},
+    discovery: {attempts: 0, lastRetry: null, endedBy: null},
     readiness: {attempts: 0, lastObservation: null, lastFailure: null, endedBy: null},
     child: {
       exit: null,
@@ -314,19 +315,46 @@ export async function launchFixture(url) {
     if (!port) throw Error('Sandboxed fixture Chrome did not publish a readable DevTools port.');
 
     diagnostics.stage = 'target-discovery';
+    const discovery = diagnostics.discovery;
     let page;
-    const discoveryDeadline = Date.now() + 3_000;
-    while (!page && !stopped() && Date.now() < discoveryDeadline) {
-      const response = await fetch('http://127.0.0.1:' + port + '/json/list', {
-        redirect: 'error', signal: AbortSignal.timeout(1_000),
-      });
-      if (!response.ok) throw Error('Fixture DevTools target discovery failed.');
-      const targets = await response.json();
-      page = targets.find(target => target.type === 'page' && target.url === expected.href);
-      if (!page) await delay(50);
+    const discoveryDeadline = performance.now() + 3_000;
+    while (!stopped()) {
+      const remaining = discoveryDeadline - performance.now();
+      if (remaining <= 0) break;
+      const signal = AbortSignal.timeout(Math.min(1_000, Math.ceil(remaining)));
+      discovery.attempts++;
+      try {
+        const response = await fetch('http://127.0.0.1:' + port + '/json/list', {redirect: 'error', signal});
+        if (!response.ok) throw Error('Fixture DevTools target discovery failed.');
+        const targets = await response.json();
+        page = targets.find(target => target.type === 'page' && target.url === expected.href);
+        if (!page) discovery.lastRetry = 'page-not-advertised';
+      } catch (error) {
+        // Port publication can precede a responsive DevTools handler. Retry only
+        // this attempt's timeout (headers or body) or a loopback transport race.
+        if (signal.aborted && error === signal.reason) {
+          discovery.lastRetry = 'timeout';
+        } else if (error instanceof TypeError &&
+            ['ECONNREFUSED', 'ECONNRESET', 'UND_ERR_SOCKET'].includes(error.cause?.code)) {
+          discovery.lastRetry = 'connection-race';
+        } else {
+          discovery.endedBy = 'error';
+          throw error;
+        }
+      }
+      if (page || stopped()) break;
+      const pollTime = discoveryDeadline - performance.now();
+      if (pollTime > 0) await delay(Math.min(50, pollTime));
     }
-    if (!page || stopped()) throw Error('The fixture page was not advertised by DevTools.');
-    mark('targetAdvertised');
+    if (stopped()) {
+      discovery.endedBy = 'child-exit';
+      throw Error('Fixture Chrome exited during target discovery.');
+    }
+    if (!page || performance.now() >= discoveryDeadline) {
+      discovery.endedBy = 'deadline';
+      throw Error('The fixture page was not advertised by DevTools.');
+    }
+    discovery.endedBy = 'invalid-target';
     const endpoint = new URL(page.webSocketDebuggerUrl);
     if (endpoint.origin !== 'ws://127.0.0.1:' + port ||
         !/^\/devtools\/page\/[a-z0-9-]+$/i.test(endpoint.pathname) ||
@@ -334,6 +362,8 @@ export async function launchFixture(url) {
         endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
       throw Error('Invalid fixture DevTools target.');
     }
+    discovery.endedBy = 'target-advertised';
+    mark('targetAdvertised');
 
     diagnostics.stage = 'websocket';
     socket = new WebSocket(endpoint.href);
